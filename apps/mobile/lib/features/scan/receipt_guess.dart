@@ -1,0 +1,146 @@
+import '../../core/auto_category.dart';
+import '../../core/money.dart' show toCents;
+import '../accounts/accounts_repository.dart' show CategoryType;
+
+/// Tebakan lokal dari teks OCR untuk Instant Local Preview di SCR-04. Ini cermin ringan dari
+/// `apps/api/src/lib/parsers/receipt.ts`; server tetap menjadi sumber kebenaran saat membuat kandidat Inbox Review,
+/// jadi hasil di sini hanya pratinjau (tidak pernah menyimpan atau mengubah saldo). Setiap field boleh null.
+class ReceiptGuess {
+  const ReceiptGuess({this.amount, this.merchant, this.date, this.categoryIcon});
+
+  /// DECIMAL(15,2) sebagai string ("22500.00").
+  final String? amount;
+  final String? merchant;
+  final DateTime? date;
+
+  /// Kunci ikon kategori sistem ("belanja").
+  final String? categoryIcon;
+
+  bool get isEmpty => amount == null && merchant == null && date == null;
+}
+
+/// "15.000" / "15.000,00" / "15,000.00" / "15000" -> "15000.00". Pemisah yang diikuti tepat 1-2 digit adalah desimal;
+/// lainnya pemisah ribuan. Null untuk yang bukan nominal positif dalam DECIMAL(15,2).
+String? normalizeRupiah(String raw) {
+  final s = raw.trim().replaceFirst(RegExp(r'[.,]+$'), '');
+  if (!RegExp(r'^\d[\d.,]*$').hasMatch(s)) return null;
+  final decimal = RegExp(r'^(.*\d)[.,](\d{1,2})$').firstMatch(s);
+  var whole = decimal?.group(1) ?? s;
+  final cents = (decimal?.group(2) ?? '00').padRight(2, '0');
+  // Kelompok ribuan harus tepat 3 digit ("1.50.000" bukan uang).
+  if (RegExp(r'[.,]').hasMatch(whole) && !RegExp(r'^\d{1,3}([.,]\d{3})+$').hasMatch(whole)) return null;
+  whole = whole.replaceAll(RegExp(r'[.,]'), '').replaceFirst(RegExp(r'^0+(?=\d)'), '');
+  if (whole.length > 13) return null;
+  final value = '$whole.$cents';
+  return RegExp('[1-9]').hasMatch(value) ? value : null;
+}
+
+// Prioritas tertinggi dulu. "Subtotal", jumlah item, tunai, dan kembalian bukan total.
+final _totalLines = <RegExp>[
+  RegExp(r'\bgrand\s*total\b', caseSensitive: false),
+  RegExp(r'\btotal\s*(bayar|belanja|harga|pembayaran|tagihan|transaksi)\b|\bamount\s+due\b|\btotal\s+due\b', caseSensitive: false),
+  RegExp(r'\btotal\b', caseSensitive: false),
+  RegExp(r'\b(jumlah(\s+bayar)?|tagihan)\b', caseSensitive: false),
+];
+final _notTotal = RegExp(
+  r'sub\s*-?\s*total|total\s*(item|qty|disc|diskon|hemat|kuantitas)|kembali|kembalian|tunai|\bcash\b|change|\bdisc|diskon|\bppn\b|pajak|\btax\b|\bdpp\b|\bpoin\b|\bpoints?\b|tabungan',
+  caseSensitive: false,
+);
+final _number = RegExp(r'(?:Rp\.?\s*)?(\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{2})?|\d{4,}(?:[.,]\d{2})?|\d{1,3}(?:[.,]\d{2})?)(?![\d.,]*%)', caseSensitive: false);
+
+String? _amountOnLine(String line) {
+  // Total adalah angka paling kanan di barisnya.
+  final found = [for (final m in _number.allMatches(line)) normalizeRupiah(m.group(1)!)].whereType<String>().toList();
+  return found.isEmpty ? null : found.last;
+}
+
+String? _findTotal(List<String> lines) {
+  for (final pattern in _totalLines) {
+    final amounts = <String>[];
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      if (!pattern.hasMatch(line) || _notTotal.hasMatch(line)) continue;
+      // OCR sering menaruh angka baris dua-kolom di baris berikutnya.
+      final next = i + 1 < lines.length && !_notTotal.hasMatch(lines[i + 1]) ? _amountOnLine(lines[i + 1]) : null;
+      final a = _amountOnLine(line.replaceAll(pattern, ' ')) ?? next;
+      if (a != null) amounts.add(a);
+    }
+    if (amounts.isNotEmpty) return amounts.reduce((max, a) => toCents(a) > toCents(max) ? a : max);
+  }
+  return null;
+}
+
+final _notMerchant = RegExp(
+  r'\b(jl\.?|jln\.?|jalan|telp|tel\.|phone|hp\b|npwp|no\.|struk|receipt|kasir|cashier|tanggal|date|www\.|http|\.com|ruko|kec\.|kel\.|kota|blok)\b|\d{2}[/\-.]\d{2}|@',
+  caseSensitive: false,
+);
+
+String? _findMerchant(List<String> lines) {
+  for (final line in lines.take(4)) {
+    final letters = line.replaceAll(RegExp(r'[^A-Za-z]'), '').length;
+    final compact = line.replaceAll(RegExp(r'\s'), '').length;
+    if (letters < 3 || letters / compact < 0.6 || _notMerchant.hasMatch(line)) continue;
+    final clean = line.replaceAll(RegExp(r'\s{2,}'), ' ');
+    return clean.length > 120 ? clean.substring(0, 120) : clean;
+  }
+  return null;
+}
+
+const _months = {
+  'jan': 1,
+  'feb': 2,
+  'peb': 2,
+  'mar': 3,
+  'apr': 4,
+  'mei': 5,
+  'may': 5,
+  'jun': 6,
+  'jul': 7,
+  'agu': 8,
+  'agt': 8,
+  'ags': 8,
+  'aug': 8,
+  'sep': 9,
+  'okt': 10,
+  'oct': 10,
+  'nov': 11,
+  'nop': 11,
+  'des': 12,
+  'dec': 12,
+};
+
+DateTime? _findDate(String text, DateTime now) {
+  int? y, m, d;
+  RegExpMatch? r;
+  if ((r = RegExp(r'\b(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})\b').firstMatch(text)) != null) {
+    (y, m, d) = (int.parse(r!.group(1)!), int.parse(r.group(2)!), int.parse(r.group(3)!));
+  } else if ((r = RegExp(r'\b(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2}|\d{4})\b').firstMatch(text)) != null) {
+    (d, m, y) = (int.parse(r!.group(1)!), int.parse(r.group(2)!), int.parse(r.group(3)!));
+    if (m > 12 && d <= 12) (d, m) = (m, d); // cetakan bulan/hari ala AS
+  } else if ((r = RegExp(r'\b(\d{1,2})\s*[-\s]?\s*([A-Za-z]{3})[a-z]*\.?\s*[-\s]?\s*(\d{4}|\d{2})\b').firstMatch(text)) != null && _months.containsKey(r!.group(2)!.toLowerCase())) {
+    (d, m, y) = (int.parse(r.group(1)!), _months[r.group(2)!.toLowerCase()]!, int.parse(r.group(3)!));
+  }
+  if (y == null || m == null || d == null) return null;
+  if (y < 100) y += 2000;
+  final day = DateTime(y, m, d);
+  if (m < 1 || m > 12 || day.month != m) return null; // juga menolak 31 Feb
+
+  final time = RegExp(r'\b([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?\b').firstMatch(text);
+  final at = DateTime(y, m, d, time == null ? 12 : int.parse(time.group(1)!), time == null ? 0 : int.parse(time.group(2)!));
+  // Tahun salah-baca atau tanggal mendatang adalah noise; server memakai waktu unggah sebagai gantinya.
+  final ageDays = now.difference(at).inDays;
+  if (at.isAfter(now.add(const Duration(days: 1))) || ageDays > 400) return null;
+  return at.isAfter(now) ? now : at;
+}
+
+/// Tebakan Merchant, Nominal, Tanggal, dan Kategori dari teks OCR struk.
+ReceiptGuess guessReceipt(String text, {DateTime? now}) {
+  final lines = text.split(RegExp(r'\r?\n')).map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
+  final merchant = _findMerchant(lines);
+  return ReceiptGuess(
+    amount: _findTotal(lines),
+    merchant: merchant,
+    date: _findDate(text, now ?? DateTime.now()),
+    categoryIcon: categoryHintFor(CategoryType.expense, merchant) ?? categoryHintFor(CategoryType.expense, lines.take(8).join(' ')),
+  );
+}

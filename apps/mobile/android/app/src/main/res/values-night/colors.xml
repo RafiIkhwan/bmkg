@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- bg/canvas Dark (BMKG Color (Dark)) -->
+    <color name="bmkg_splash_bg">#0C0D14</color>
+</resources>

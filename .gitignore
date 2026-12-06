@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 
+# Editor & IDE
+.vscode/
+
 # Dependencies & build artifacts
 node_modules/
 __pycache__/

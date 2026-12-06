@@ -14,16 +14,21 @@ import android.service.notification.StatusBarNotification
 class BmkgNotificationListener : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
-        NotificationStore(this).connected = true
+        isConnected = true
     }
 
     override fun onListenerDisconnected() {
         super.onListenerDisconnected()
-        NotificationStore(this).connected = false
+        isConnected = false
         // Ask the OS to bind again (e.g. after a battery-saver kill); the app shows a warning meanwhile.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             NotificationListenerService.requestRebind(ComponentName(this, BmkgNotificationListener::class.java))
         }
+    }
+
+    override fun onDestroy() {
+        isConnected = false
+        super.onDestroy()
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
@@ -42,5 +47,12 @@ class BmkgNotificationListener : NotificationListenerService() {
         if (store.append(posted.packageName, title.take(500), text.take(4000), posted.postTime)) {
             NotificationBridge.notifyCaptured()
         }
+    }
+
+    companion object {
+        // In-memory binding state so a process restart / OS bind rejection never leaves a stale "connected" flag.
+        @Volatile
+        var isConnected: Boolean = false
+            private set
     }
 }

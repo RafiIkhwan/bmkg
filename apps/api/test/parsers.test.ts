@@ -152,6 +152,23 @@ describe('notification fallback', () => {
     expect(parseNotification(bca, 'BCA', 'Top Up GoPay Rp 100.000 berhasil')).toMatchObject({ type: 'expense' });
   });
 
+  it('reads BCA mobile Financial Diary expense and GoPay Top up notifications', () => {
+    expect(parseNotification(bca, 'BCA mobile', 'Financial Diary: Pengeluaran sebesar IDR 11,000.00 di kategori Belanja.')).toEqual({
+      kind: 'candidate',
+      type: 'expense',
+      amount: '11000.00',
+      merchant: null,
+      categoryIcon: 'belanja',
+    });
+    expect(parseNotification(ruleById('gopay')!, 'Top up berhasil', 'Top up Rp10.000 via BCA Mobile banking udah masuk.')).toEqual({
+      kind: 'candidate',
+      type: 'income',
+      amount: '10000.00',
+      merchant: null,
+      categoryIcon: null,
+    });
+  });
+
   it('unknown packages have no rule', () => expect(ruleForPackage('com.whatsapp')).toBeNull());
 });
 

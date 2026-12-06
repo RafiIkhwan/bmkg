@@ -10,8 +10,9 @@ export const SECURITY_PATTERN =
 export const PROMO_PATTERN =
   /\b(promo|diskon|voucher|kupon|cashback\s+(hingga|s\.?d\.?|sampai|up\s+to)|gratis\s+ongkir|flash\s+sale|hemat\s+(hingga|s\.?d\.?|sampai)|potongan\s+(hingga|s\.?d\.?|sampai)|spesial\s+(buat|untuk)\s+kamu|hadiah\s+menanti|undian)\b/i;
 
-// Captured names that are not a merchant ("ke rekening kamu", "di aplikasi").
-const NOT_A_NAME = /^(rekening|akun|saldo|kamu|anda|aplikasi|proses|nomor|no\.?|hp|sini|kantong|dompet)\b/i;
+// Captured names that are not a merchant ("ke rekening kamu", "di aplikasi", "di kategori Belanja").
+const NOT_A_NAME = /^(rekening|akun|saldo|kamu|anda|aplikasi|proses|nomor|no\.?|hp|sini|kantong|dompet|kategori)\b/i;
+const STATED_CATEGORY = /\bdi\s+kategori\s+([A-Za-z][A-Za-z &/-]{1,40}?)(?:\s*[.,!]|\s*$)/i;
 
 export type NotificationParse =
   | { kind: 'blocked'; reason: 'security' | 'promo' }
@@ -57,7 +58,8 @@ export function parseNotification(rule: AppRule, title: string, text: string): N
       break;
     }
   }
-  // Only the merchant: the full text names the app itself ("ShopeePay" would read as Belanja).
-  const categoryIcon = type === 'expense' ? expenseCategoryHint(merchant) : null;
+  // Only the merchant (or an explicitly stated category like "di kategori Belanja"): the full text names the app itself ("ShopeePay" would read as Belanja).
+  const categorySource = merchant ?? STATED_CATEGORY.exec(text)?.[1]?.trim() ?? null;
+  const categoryIcon = type === 'expense' ? expenseCategoryHint(categorySource) : null;
   return { kind: 'candidate', type, amount, merchant, categoryIcon };
 }

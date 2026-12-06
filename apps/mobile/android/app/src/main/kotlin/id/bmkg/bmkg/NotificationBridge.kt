@@ -46,16 +46,22 @@ object NotificationBridge {
         val context = activity.applicationContext
         val store = NotificationStore(context)
         when (call.method) {
-            "status" -> result.success(
-                mapOf(
-                    "permissionGranted" to permissionGranted(context),
-                    "connected" to store.connected,
-                    "batteryOptimized" to batteryOptimized(context),
-                    "enabled" to store.enabled,
-                    "packages" to store.packages.toList(),
-                    "buffered" to store.buffered().size,
-                ),
-            )
+            "status" -> {
+                val granted = permissionGranted(context)
+                if (store.enabled && granted && !BmkgNotificationListener.isConnected && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    NotificationListenerService.requestRebind(ComponentName(context, BmkgNotificationListener::class.java))
+                }
+                result.success(
+                    mapOf(
+                        "permissionGranted" to granted,
+                        "connected" to BmkgNotificationListener.isConnected,
+                        "batteryOptimized" to batteryOptimized(context),
+                        "enabled" to store.enabled,
+                        "packages" to store.packages.toList(),
+                        "buffered" to store.buffered().size,
+                    ),
+                )
+            }
             "configure" -> {
                 store.setPatterns(
                     call.argument<List<String>>("blockPatterns") ?: emptyList(),

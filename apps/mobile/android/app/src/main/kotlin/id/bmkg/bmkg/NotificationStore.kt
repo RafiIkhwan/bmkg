@@ -24,11 +24,6 @@ class NotificationStore(context: Context) {
         get() = prefs.getStringSet(KEY_PACKAGES, emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet(KEY_PACKAGES, value).apply()
 
-    /** Last state reported by the OS (onListenerConnected / onListenerDisconnected). */
-    var connected: Boolean
-        get() = prefs.getBoolean(KEY_CONNECTED, false)
-        set(value) = prefs.edit().putBoolean(KEY_CONNECTED, value).apply()
-
     fun setPatterns(block: List<String>, amount: String) {
         prefs.edit().putString(KEY_BLOCK, JSONArray(block).toString()).putString(KEY_AMOUNT, amount).apply()
     }
@@ -93,7 +88,6 @@ class NotificationStore(context: Context) {
         private const val PREFS = "bmkg_notifications"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_PACKAGES = "packages"
-        private const val KEY_CONNECTED = "connected"
         private const val KEY_BLOCK = "block_patterns"
         private const val KEY_AMOUNT = "amount_pattern"
         private const val KEY_BUFFER = "buffer"

@@ -95,6 +95,8 @@ void main() {
     for (final t in ['Bayar Rp15.000', 'Bayar Rp 15.000,00', 'Debit IDR 15,000.00']) {
       expect(verdict('com.bca', t), LocalVerdict.send, reason: t);
     }
+    expect(verdict('com.bca', 'Financial Diary: Pengeluaran sebesar IDR 11,000.00 di kategori Belanja.', title: 'BCA mobile'), LocalVerdict.send);
+    expect(verdict('com.gojek.gopay', 'Top up Rp10.000 via BCA Mobile banking udah masuk.', title: 'Top up berhasil'), LocalVerdict.send);
   });
 
   test('patterns stay in the syntax the Android listener (java.util.regex) shares', () {

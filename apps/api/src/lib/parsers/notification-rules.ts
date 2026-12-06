@@ -38,6 +38,7 @@ const IN = {
   credit: /\b(kredit|credit)\b|\bCR\b/,
   topUp: /\b(top[\s-]?up|isi\s+saldo)\b/i,
   refund: /\b(refund|pengembalian\s+dana)\b/i,
+  incomeWord: /\bpemasukan\b/i,
 };
 const OUT = {
   payment: /\b(pembayaran|bayar|dibayar|membayar)\b/i,
@@ -48,6 +49,7 @@ const OUT = {
   withdraw: /\btarik\s+tunai\b/i,
   qris: /\bqris\b/i,
   purchase: /\b(pembelian|beli)\b/i,
+  expenseWord: /\bpengeluaran\b/i,
   topUp: IN.topUp,
 };
 
@@ -57,8 +59,8 @@ export const APP_RULES: AppRule[] = [
     label: 'BCA',
     packages: ['com.bca', 'com.bca.mybca.omni.android'],
     accountKeywords: ['bca'],
-    incoming: [IN.received, IN.moneyIn, IN.credit, IN.refund],
-    outgoing: [OUT.moneyOut, OUT.transferTo, OUT.payment, OUT.debit, OUT.withdraw, OUT.qris, OUT.purchase, OUT.topUp],
+    incoming: [IN.received, IN.moneyIn, IN.credit, IN.refund, IN.incomeWord],
+    outgoing: [OUT.moneyOut, OUT.transferTo, OUT.payment, OUT.debit, OUT.withdraw, OUT.qris, OUT.purchase, OUT.expenseWord, OUT.topUp],
     merchant: { out: [M.holder, M.to, M.at], in: [M.from, M.holder] },
   },
   {

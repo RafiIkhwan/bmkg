@@ -1,0 +1,25 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies & build artifacts
+node_modules/
+__pycache__/
+*.pyc
+*.jks
+key.properties
+
+# AI-agent instructions, skills, and local workflow files (Note: .codegraph/ is retained)
+AGENTS.md
+CLAUDE.md
+.agents/
+.claude/
+.kilo/
+.kilocode/
+
+# Internal planning, prompt, and revision documents excluded from technical documentation
+docs/KICKOFF-PROMPT.md
+docs/REVAMP-PLAN.md
+docs/VM-HOSTING-PLAN.md
+docs/FIGMA-REVISION-v2.1.md

@@ -1,0 +1,42 @@
+name: bmkg
+description: "A new Flutter project."
+publish_to: 'none'
+version: 1.0.1+2
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  app_links: ^7.2.2
+  camera: ^0.12.2
+  crypto: ^3.0.8
+  dio: ^5.11.1
+  flutter:
+    sdk: flutter
+  flutter_image_compress: ^2.5.1
+  flutter_local_notifications: ^23.0.4
+  flutter_riverpod: ^3.5.0
+  flutter_secure_storage: ^11.2.0
+  flutter_svg: ^2.5.1
+  flutter_timezone: ^5.1.1
+  google_fonts: ^9.0.0
+  google_mlkit_text_recognition: ^1.0.3
+  image_picker: ^1.2.4
+  intl: ^0.20.3
+  local_auth: ^3.0.3
+  material_ui: ^1.1.0
+  package_info_plus: ^10.2.2
+  path_provider: ^2.1.6
+  share_plus: ^13.3.1
+  solar_iconkit: ^2.1.0
+  timezone: ^0.11.2
+  url_launcher: ^6.3.3
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  mocktail: ^1.0.5
+
+flutter:
+  uses-material-design: true

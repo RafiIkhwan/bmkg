@@ -1,0 +1,1 @@
+ALTER TABLE `transactions` MODIFY COLUMN `source` enum('manual','notification','ocr','recurring','adjustment') NOT NULL DEFAULT 'manual';

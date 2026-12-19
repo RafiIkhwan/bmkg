@@ -1,0 +1,41 @@
+{
+  "name": "bmkg-api",
+  "version": "1.0.1",
+  "description": "BMKG backend API (Hono + Drizzle + MySQL)",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch src/index.ts",
+    "start": "node src/index.ts",
+    "build": "tsc --noEmit",
+    "test": "vitest run",
+    "lint": "eslint . && tsc --noEmit",
+    "db:generate": "drizzle-kit generate",
+    "invite:create": "node --env-file-if-exists=.env scripts/create-invite.ts",
+    "invite:send": "node --env-file-if-exists=.env scripts/send-invite.ts",
+    "admin:promote": "node --env-file-if-exists=.env scripts/promote-admin.ts"
+  },
+  "type": "module",
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@hono/zod-validator": "^0.9.1",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.23",
+    "mysql2": "^3.26.0",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^10.6.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "@types/nodemailer": "^8.0.2",
+    "drizzle-kit": "^0.31.11",
+    "eslint": "^10.16.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=24.7"
+  }
+}

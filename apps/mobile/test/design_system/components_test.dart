@@ -14,6 +14,8 @@ import 'package:bmkg/design_system/theme.dart';
 import 'package:bmkg/design_system/theme_transition.dart';
 import 'package:bmkg/design_system/tokens.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:solar_iconkit/solar_iconkit.dart';
@@ -34,6 +36,48 @@ List<BmkgIconRole> roles(WidgetTester t) => t.widgetList<BmkgIcon>(find.byType(B
 
 void main() {
   setUp(() => TestWidgetsFlutterBinding.ensureInitialized());
+
+  testWidgets('hover dan fokus tidak menggeser baris atau tombol; klik tetap bekerja', (tester) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      host(
+        BmkgCard(
+          child: Column(
+            children: [
+              BmkgListRow(key: const ValueKey('row'), title: 'Dompet & Rekening', onTap: () => taps++),
+              BmkgTransactionTile(
+                key: const ValueKey('txn'),
+                categoryIcon: 'makan',
+                title: 'Makan siang',
+                subtitle: 'Tunai',
+                amountText: 'Rp 15.000',
+                kind: BmkgTxKind.expense,
+                onTap: () => taps++,
+              ),
+              BmkgButton(key: const ValueKey('button'), label: 'Ubah', onPressed: () => taps++),
+            ],
+          ),
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    for (final key in ['row', 'txn', 'button']) {
+      final item = find.byKey(ValueKey(key));
+      final bounds = tester.getRect(item);
+      await mouse.moveTo(bounds.center);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(item), bounds);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(item), bounds);
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+    }
+    expect(taps, 3);
+    expect(tester.takeException(), isNull);
+    await mouse.removePointer();
+  });
 
   testWidgets('button dan kontrol tidak menampilkan overlay saat hover atau fokus', (tester) async {
     await tester.pumpWidget(host(BmkgButton(label: 'Simpan', onPressed: () {})));

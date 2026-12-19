@@ -7,15 +7,86 @@ import 'tokens.dart';
 
 /// Standard BMKG bottom sheet: 24 top radius, drag handle, keyboard-safe, max 90% screen height.
 /// Background follows `bottomSheetTheme` so theme changes interpolate smoothly.
-Future<T?> showBmkgBottomSheet<T>(BuildContext context, {required WidgetBuilder builder, bool dismissible = true}) => showModalBottomSheet<T>(
-  context: context,
-  isScrollControlled: true,
-  useSafeArea: true,
-  isDismissible: dismissible,
-  enableDrag: dismissible,
-  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
-  builder: (ctx) => _sheetChrome(ctx, builder(ctx)),
-);
+Future<T?> showBmkgBottomSheet<T>(BuildContext context, {required WidgetBuilder builder, bool dismissible = true}) {
+  final navigator = Navigator.of(context);
+  return navigator.push(
+    _BmkgSheetRoute<T>(
+      isScrollControlled: true,
+      useSafeArea: true,
+      isDismissible: dismissible,
+      enableDrag: dismissible,
+      capturedThemes: InheritedTheme.capture(from: context, to: navigator.context),
+      barrierLabel: MaterialLocalizations.of(context).scrimLabel,
+      modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor ?? context.bmkg.bgScrim,
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
+      builder: (ctx) => _sheetChrome(ctx, builder(ctx)),
+    ),
+  );
+}
+
+/// Only the current sheet is painted. A parent form stays mounted, preserving
+/// its input while a picker or confirmation temporarily takes its place.
+class _BmkgSheetRoute<T> extends ModalBottomSheetRoute<T> {
+  _BmkgSheetRoute({
+    required super.builder,
+    required super.isScrollControlled,
+    super.useSafeArea,
+    super.isDismissible,
+    super.enableDrag,
+    super.capturedThemes,
+    super.barrierLabel,
+    super.barrierOnTapHint,
+    super.modalBarrierColor,
+    super.constraints,
+  });
+
+  final _covered = ValueNotifier(false);
+
+  @override
+  bool didPop(T? result) {
+    final popped = super.didPop(result);
+    // Hide the departing sheet before the next action can present another one.
+    if (popped) _covered.value = true;
+    return popped;
+  }
+
+  @override
+  void didChangeNext(Route<dynamic>? nextRoute) {
+    super.didChangeNext(nextRoute);
+    _covered.value = nextRoute != null;
+  }
+
+  @override
+  void didPopNext(Route<dynamic> nextRoute) {
+    super.didPopNext(nextRoute);
+    if (nextRoute is TransitionRoute<dynamic>) {
+      nextRoute.completed.then((_) {
+        if (isActive && isCurrent) _covered.value = false;
+      });
+    } else {
+      _covered.value = false;
+    }
+  }
+
+  Widget _visibleWhenCurrent(Widget child) => ValueListenableBuilder<bool>(
+    valueListenable: _covered,
+    child: child,
+    builder: (_, covered, child) => Offstage(offstage: covered, child: child),
+  );
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) =>
+      _visibleWhenCurrent(super.buildPage(context, animation, secondaryAnimation));
+
+  @override
+  Widget buildModalBarrier() => _visibleWhenCurrent(super.buildModalBarrier());
+
+  @override
+  void dispose() {
+    _covered.dispose();
+    super.dispose();
+  }
+}
 
 Widget _sheetChrome(BuildContext context, Widget child, {ValueNotifier<bool>? dirty}) => Column(
   mainAxisSize: MainAxisSize.min,
@@ -84,7 +155,7 @@ Future<T?> showBmkgGuardedBottomSheet<T>(BuildContext context, {required SheetGu
   return navigator.push(route);
 }
 
-class _DirtySheetRoute<T> extends ModalBottomSheetRoute<T> {
+class _DirtySheetRoute<T> extends _BmkgSheetRoute<T> {
   _DirtySheetRoute({
     required this.dirty,
     required this.askOnBarrierTap,

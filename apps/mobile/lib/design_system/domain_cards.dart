@@ -81,12 +81,11 @@ class BmkgListRow extends StatelessWidget {
     if (onTap == null) return row;
     return Semantics(
       button: true,
-      child: InkWell(
-        onTap: onTap,
-        hoverColor: Colors.transparent,
-        focusColor: Colors.transparent,
+      child: Material(
+        type: MaterialType.transparency,
+        clipBehavior: Clip.antiAlias,
         borderRadius: BorderRadius.circular(BmkgRadius.r12),
-        child: row,
+        child: InkWell(onTap: onTap, overlayColor: const WidgetStatePropertyAll(Colors.transparent), splashFactory: NoSplash.splashFactory, child: row),
       ),
     );
   }
@@ -269,7 +268,12 @@ class BmkgTransactionTile extends StatelessWidget {
         ? row
         : Semantics(
             button: true,
-            child: InkWell(onTap: onTap, hoverColor: Colors.transparent, focusColor: Colors.transparent, child: row),
+            child: Material(
+              type: MaterialType.transparency,
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadius.circular(BmkgRadius.r12),
+              child: InkWell(onTap: onTap, overlayColor: const WidgetStatePropertyAll(Colors.transparent), splashFactory: NoSplash.splashFactory, child: row),
+            ),
           );
   }
 }

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api.dart';
-import '../../core/auto_category.dart';
 import '../../core/calendar.dart';
 import '../../core/money.dart';
 import '../../core/privacy.dart';
@@ -212,13 +211,8 @@ class _PocketsScreenState extends ConsumerState<PocketsScreen> {
         ),
         const SizedBox(height: 12),
       ],
-      _SummaryCard(
-        summary: d.summary,
-        pockets: d.pockets,
-        activeTab: _tab,
-        onSelectTab: (t) => setState(() => _tab = t),
-      ),
-      const SizedBox(height: 8),
+      _SummaryCard(summary: d.summary),
+      const SizedBox(height: 16),
       SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -226,36 +220,24 @@ class _PocketsScreenState extends ConsumerState<PocketsScreen> {
             BmkgPillChip(label: 'Aktif', selected: sub == PocketSubTab.active, onTap: () => setState(() => _sub[_tab] = PocketSubTab.active)),
             if (isGoalTab) ...[
               const SizedBox(width: 8),
-              BmkgPillChip(
-                label: 'Selesai',
-                selected: sub == PocketSubTab.completed,
-                badgeCount: badgeCountFor(d.pockets, _tab, PocketSubTab.completed),
-                onTap: () => setState(() => _sub[_tab] = PocketSubTab.completed),
-              ),
+              BmkgPillChip(label: 'Selesai', selected: sub == PocketSubTab.completed, onTap: () => setState(() => _sub[_tab] = PocketSubTab.completed)),
             ],
             const SizedBox(width: 8),
-            BmkgPillChip(
-              label: 'Arsip',
-              selected: sub == PocketSubTab.archived,
-              badgeCount: badgeCountFor(d.pockets, _tab, PocketSubTab.archived),
-              onTap: () => setState(() => _sub[_tab] = PocketSubTab.archived),
-            ),
+            BmkgPillChip(label: 'Arsip', selected: sub == PocketSubTab.archived, onTap: () => setState(() => _sub[_tab] = PocketSubTab.archived)),
           ],
         ),
       ),
       Padding(
-        padding: const EdgeInsets.only(top: 2, bottom: 10),
+        padding: const EdgeInsets.only(top: 8, bottom: 16),
         child: Text(
-          isGoalTab
-              ? 'Target tabungan impian dengan pantauan progres & estimasi waktu tercapai.'
-              : 'Pos anggaran belanja (Makan, Kos, Transport) yang siap dipakai saat mencatat pengeluaran.',
+          isGoalTab ? 'Sisihkan dana untuk target tabunganmu.' : 'Dana belanja yang siap dipakai saat mencatat pengeluaran.',
           style: BmkgText.caption(c.textSecondary).copyWith(fontWeight: FontWeight.w400),
         ),
       ),
       if (d.pockets.isEmpty)
         BmkgEmptyState(
           compact: true,
-          icon: isGoalTab ? BmkgIcons.target : BmkgIcons.moneyBag,
+          icon: isGoalTab ? BmkgIcons.goal : BmkgIcons.moneyBag,
           title: isGoalTab ? 'Belum ada Goal tabungan' : 'Belum ada Kantong atau Goal',
           message: isGoalTab
               ? 'Tentukan target barang impian atau Dana Darurat, kami bantu hitung estimasi kapan tercapai.'
@@ -299,7 +281,7 @@ class _PocketsScreenState extends ConsumerState<PocketsScreen> {
     };
     return BmkgEmptyState(
       compact: true,
-      icon: isGoalTab ? BmkgIcons.target : BmkgIcons.moneyBag,
+      icon: isGoalTab ? BmkgIcons.goal : BmkgIcons.moneyBag,
       title: title,
       message: message,
       actionLabel: cta,
@@ -509,19 +491,10 @@ class _PocketChooser extends ConsumerWidget {
   }
 }
 
-/// Summary: 10dp segmented bar `Disisihkan | Aman Dipakai`, plus interactive breakdown between
-/// active `Kantong` (budget envelopes) and active `Goals` (target savings).
+/// Shared balance summary; the segment control above handles pocket/goal selection.
 class _SummaryCard extends ConsumerWidget {
-  const _SummaryCard({
-    required this.summary,
-    required this.pockets,
-    required this.activeTab,
-    required this.onSelectTab,
-  });
+  const _SummaryCard({required this.summary});
   final PocketsSummary summary;
-  final List<Pocket> pockets;
-  final PocketTab activeTab;
-  final ValueChanged<PocketTab> onSelectTab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -533,10 +506,6 @@ class _SummaryCard extends ConsumerWidget {
     final deficit = toCents(summary.freeBalance) < 0;
     final percent = total <= 0 ? (allocated > 0 ? 100 : 0) : (allocated * 100 + total ~/ 2) ~/ total;
     final over = total <= 0 ? 100 : math.max(1, percent - 100);
-    final activePockets = pocketsFor(pockets, PocketTab.pocket, PocketSubTab.active);
-    final activeGoals = pocketsFor(pockets, PocketTab.goal, PocketSubTab.active);
-    final pocketCents = activePockets.fold<int>(0, (s, p) => s + toCents(p.allocated));
-    final goalCents = activeGoals.fold<int>(0, (s, p) => s + toCents(p.allocated));
     final shownPercent = percent.clamp(0, 100);
 
     Widget metric(String label, String? pct, String amount, {required Color dot, Color? color}) => Expanded(
@@ -566,60 +535,6 @@ class _SummaryCard extends ConsumerWidget {
         ],
       ),
     );
-
-    Widget splitTile({
-      required PocketTab tab,
-      required String icon,
-      required String title,
-      required int count,
-      required int cents,
-    }) {
-      final selected = activeTab == tab;
-      return Expanded(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => onSelectTab(tab),
-          child: AnimatedContainer(
-            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              color: selected ? c.brandSoft : c.bgSubtle,
-              borderRadius: BorderRadius.circular(BmkgRadius.r12),
-              border: Border.all(color: selected ? c.brandPrimary.withValues(alpha: 0.35) : Colors.transparent),
-            ),
-            child: Row(
-              children: [
-                BmkgIcon(icon, role: BmkgIconRole.content, size: 18, color: selected ? c.brandPrimary : c.textSecondary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '$title ($count)',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: BmkgText.caption(selected ? c.brandText : c.textSecondary).copyWith(fontWeight: FontWeight.w600),
-                      ),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          hidden ? maskedAmount : formatRupiah(fromCents(cents)),
-                          style: BmkgText.caption(c.textPrimary, true).copyWith(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
 
     return BmkgCard(
       child: Column(
@@ -672,14 +587,6 @@ class _SummaryCard extends ConsumerWidget {
             ),
           ),
           if (deficit) ...[const SizedBox(height: 6), Text('Melebihi saldo $over%', style: BmkgText.caption(c.expenseText, true))],
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              splitTile(tab: PocketTab.pocket, icon: BmkgIcons.moneyBag, title: 'Pos Kantong', count: activePockets.length, cents: pocketCents),
-              const SizedBox(width: 8),
-              splitTile(tab: PocketTab.goal, icon: BmkgIcons.target, title: 'Tabungan Goal', count: activeGoals.length, cents: goalCents),
-            ],
-          ),
         ],
       ),
     );
@@ -990,53 +897,60 @@ class _PocketDetail extends ConsumerWidget {
             ),
         ],
         const SizedBox(height: 16),
-        Text('Riwayat alokasi', style: BmkgText.caption(c.textSecondary)),
-        const SizedBox(height: 8),
-        switch (history) {
-          AsyncValue(:final value?) when value.isEmpty => Text('Belum ada alokasi.', style: BmkgText.body(c.textSecondary)),
-          AsyncValue(:final value?) => Column(
-            children: [
-              for (final a in value.take(5))
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 36),
-                  child: Row(
-                    children: [
-                      BmkgIcon(a.allocate ? BmkgIcons.arrowRightUp : BmkgIcons.arrowLeftDown, size: 16, color: a.allocate ? c.incomeFg : c.expenseFg),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(a.allocate ? 'Diisi' : 'Ditarik', style: BmkgText.body(c.textPrimary)),
-                            if (a.note != null && a.note!.isNotEmpty)
-                              Text(
-                                a.note!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: BmkgText.caption(c.textSecondary).copyWith(fontWeight: FontWeight.w400),
-                              ),
-                          ],
-                        ),
+        ExpansionTile(
+          title: Text('Riwayat alokasi', style: BmkgText.bodyStrong(c.textPrimary)),
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: const EdgeInsets.only(bottom: 8),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          children: [
+            switch (history) {
+              AsyncValue(:final value?) when value.isEmpty => Text('Belum ada alokasi.', style: BmkgText.body(c.textSecondary)),
+              AsyncValue(:final value?) => Column(
+                children: [
+                  for (final a in value.take(5))
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 36),
+                      child: Row(
+                        children: [
+                          BmkgIcon(a.allocate ? BmkgIcons.arrowRightUp : BmkgIcons.arrowLeftDown, size: 16, color: a.allocate ? c.incomeFg : c.expenseFg),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(a.allocate ? 'Diisi' : 'Ditarik', style: BmkgText.body(c.textPrimary)),
+                                if (a.note != null && a.note!.isNotEmpty)
+                                  Text(
+                                    a.note!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: BmkgText.caption(c.textSecondary).copyWith(fontWeight: FontWeight.w400),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          Text('${a.allocate ? '+' : '-'}${rp(a.amount)}', style: BmkgText.bodyStrong(a.allocate ? c.incomeText : c.expenseText, true)),
+                          const SizedBox(width: 10),
+                          SizedBox(
+                            width: 48,
+                            child: Text(
+                              '${a.createdAt.day} ${monthsShort[a.createdAt.month - 1]}',
+                              textAlign: TextAlign.end,
+                              style: BmkgText.caption(c.textSecondary, true),
+                            ),
+                          ),
+                        ],
                       ),
-                      Text('${a.allocate ? '+' : '-'}${rp(a.amount)}', style: BmkgText.bodyStrong(a.allocate ? c.incomeText : c.expenseText, true)),
-                      const SizedBox(width: 10),
-                      SizedBox(
-                        width: 48,
-                        child: Text(
-                          '${a.createdAt.day} ${monthsShort[a.createdAt.month - 1]}',
-                          textAlign: TextAlign.end,
-                          style: BmkgText.caption(c.textSecondary, true),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-          AsyncValue(:final error?) => Text(_maskedError(hidden, ApiException.from(error).message), style: BmkgText.body(c.textSecondary)),
-          _ => const BmkgSkeleton(height: 56),
-        },
+                    ),
+                ],
+              ),
+              AsyncValue(:final error?) => Text(_maskedError(hidden, ApiException.from(error).message), style: BmkgText.body(c.textSecondary)),
+              _ => const BmkgSkeleton(height: 56),
+            },
+          ],
+        ),
       ],
     );
   }
@@ -1245,6 +1159,11 @@ Widget _walletPickerSection({
       const SizedBox(height: 8),
       _modeChips(state, onChanged),
       const SizedBox(height: 8),
+      Text(
+        state.auto ? 'Masukkan total, lalu pilih dompet sumber.' : 'Pilih dompet, lalu isi nominal yang ingin disisihkan.',
+        style: BmkgText.caption(c.textSecondary),
+      ),
+      const SizedBox(height: 12),
       if (accountsAsync.hasError && accounts == null)
         BmkgCallout(
           tone: BmkgTone.error,
@@ -1365,6 +1284,11 @@ Widget _withdrawSection({
       const SizedBox(height: 8),
       _modeChips(state, onChanged),
       const SizedBox(height: 8),
+      Text(
+        state.auto ? 'Masukkan total, lalu pilih dompet sumber.' : 'Pilih dompet, lalu isi nominal yang ingin ditarik.',
+        style: BmkgText.caption(c.textSecondary),
+      ),
+      const SizedBox(height: 12),
       if (state.auto) ...[
         BmkgAmountField(key: const ValueKey('picker-total'), controller: state.total, label: 'Nominal ditarik', onChanged: (_) => onChanged()),
         const SizedBox(height: 8),
@@ -1599,7 +1523,7 @@ class _AllocationFormState extends ConsumerState<_AllocationForm> {
           const BmkgCallout(tone: BmkgTone.warning, title: 'Goal selesai', message: 'Menarik dana akan mengaktifkan Goal ini lagi.'),
         ],
         const SizedBox(height: 24),
-        BmkgButton(label: widget.withdraw ? 'Tarik Dana' : 'Isi Kantong', loading: _saving, onPressed: blocked ? null : _save),
+        BmkgButton(label: widget.withdraw ? 'Tarik Dana' : (p.isGoal ? 'Isi Goal' : 'Isi Kantong'), loading: _saving, onPressed: blocked ? null : _save),
       ],
     );
   }
@@ -1686,7 +1610,7 @@ class _CashOutFormState extends ConsumerState<_CashOutForm> {
     final categories = categoriesAsync.value ?? const <Category>[];
     if (!_categoryInit && categoriesAsync.hasValue) {
       _categoryInit = true;
-      _categoryId = autoCategoryFor(CategoryType.expense, p.name, categories)?.id;
+      _categoryId = categoryForPocket(p.name, categories)?.id;
     }
     final zero = toCents(p.allocated) <= 0;
     final hasPlaceholder = p.accounts.any((a) => a.accountId <= 0);
@@ -2137,7 +2061,7 @@ class _PocketFormState extends ConsumerState<_PocketForm> {
               decoration: BoxDecoration(color: c.bgSubtle, borderRadius: BorderRadius.circular(BmkgRadius.r12)),
               child: Row(
                 children: [
-                  BmkgIconBadge(icon: _isGoal ? BmkgIcons.target : BmkgIcons.moneyBag, fg: c.brandPrimary, bg: c.brandSoft, size: 36),
+                  BmkgIconBadge(icon: _isGoal ? BmkgIcons.goal : BmkgIcons.moneyBag, fg: c.brandPrimary, bg: c.brandSoft, size: 36),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -2177,6 +2101,13 @@ class _PocketFormState extends ConsumerState<_PocketForm> {
             textCapitalization: TextCapitalization.words,
             validator: (v) => (v == null || v.trim().isEmpty) ? 'Nama kantong wajib diisi.' : null,
           ),
+          if (!_isGoal) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Kategori otomatis: ${categoryForPocket(_name.text, ref.watch(categoriesProvider).value ?? const [])?.name ?? 'Lainnya'}. Dipakai saat mencatat pengeluaran dari kantong ini.',
+              style: BmkgText.caption(c.textSecondary),
+            ),
+          ],
           if (_isGoal) ...[
             const SizedBox(height: 16),
             BmkgAmountField(

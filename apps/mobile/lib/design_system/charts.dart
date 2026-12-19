@@ -496,42 +496,14 @@ class BmkgGoalProgressBar extends StatelessWidget {
     final p = progress.clamp(0.0, 1.0);
     return Semantics(
       label: semanticLabel ?? 'Progres ${(p * 100).round()} persen',
-      child: SizedBox(
-        height: 16,
-        child: LayoutBuilder(
-          builder: (_, box) {
-            final usable = box.maxWidth - 16;
-            return Stack(
-              alignment: Alignment.centerLeft,
-              children: [
-                Container(
-                  height: 10,
-                  decoration: BoxDecoration(color: c.bgSubtle, borderRadius: BorderRadius.circular(BmkgRadius.full)),
-                ),
-                Container(
-                  height: 10,
-                  width: 8 + usable * p + (p > 0 ? 0 : 0),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(BmkgRadius.full),
-                    gradient: LinearGradient(colors: [c.brandPrimary, c.incomeFg]),
-                  ),
-                ),
-                Positioned(
-                  left: usable * p,
-                  child: Container(
-                    width: 16,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: c.brandPrimary, width: 3),
-                    ),
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
+      child: LinearProgressIndicator(
+        value: p,
+        minHeight: 6,
+        borderRadius: BorderRadius.circular(BmkgRadius.full),
+        color: p >= 1 ? c.incomeFg : c.brandPrimary,
+        backgroundColor: c.bgSubtle,
+        stopIndicatorRadius: 0,
+        trackGap: 0,
       ),
     );
   }

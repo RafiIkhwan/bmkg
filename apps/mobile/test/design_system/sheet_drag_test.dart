@@ -25,6 +25,42 @@ Future<void> _open(WidgetTester t, WidgetBuilder builder) async {
 }
 
 void main() {
+  testWidgets('pemilih menggantikan sheet dan kembali dengan isian form utuh', (t) async {
+    final name = TextEditingController(text: 'Laptop baru');
+    addTearDown(name.dispose);
+    await _open(
+      t,
+      (ctx) => BmkgSheetBody(
+        title: 'Form Goal',
+        children: [
+          TextField(controller: name),
+          TextButton(
+            onPressed: () => showBmkgBottomSheet<void>(
+              ctx,
+              builder: (pickerContext) => BmkgSheetBody(
+                title: 'Pilih Dompet',
+                children: [TextButton(onPressed: () => Navigator.pop(pickerContext), child: const Text('Pilih BCA'))],
+              ),
+            ),
+            child: const Text('Buka pemilih'),
+          ),
+        ],
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'Laptop kuliah');
+    await t.tap(find.text('Buka pemilih'));
+    await t.pumpAndSettle();
+    expect(find.text('Form Goal'), findsNothing);
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Pilih Dompet'), findsOneWidget);
+    await t.tap(find.text('Pilih BCA'));
+    await t.pumpAndSettle();
+    expect(find.text('Form Goal'), findsOneWidget);
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Laptop kuliah'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('sheet menutup lewat geser ke bawah dari badan (BmkgSheetBody)', (t) async {
     await _open(t, (_) => const BmkgSheetBody(title: 'Judul', children: [Text('Isi pendek'), SizedBox(height: 40)]));
     expect(find.text('Judul'), findsOneWidget);

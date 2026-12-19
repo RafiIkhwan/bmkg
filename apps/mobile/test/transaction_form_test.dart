@@ -497,6 +497,38 @@ void main() {
 
     Finder sourceSelector() => find.byType(BmkgSelectorCard).at(2);
 
+    testWidgets('kategori mengikuti kantong, pilihan manual tetap berlaku, lepas kantong mengikuti catatan', (tester) async {
+      await pump(tester, lastAccountId: 1, pockets: [makan], accounts: wallets);
+      await tester.enterText(noteField, 'Belanja baju');
+      await tester.pump();
+      expect(find.text('Belanja'), findsOneWidget);
+      await choose(tester, sourceSelector(), 'Uang Makan');
+      expect(find.text('Makan & Minum'), findsOneWidget);
+      await choose(tester, selector(0), 'Belanja');
+      await tester.enterText(noteField, 'Makan siang');
+      await tester.pump();
+      expect(find.text('Belanja'), findsOneWidget);
+      await choose(tester, sourceSelector(), 'Saldo Bebas');
+      expect(find.text('Makan & Minum'), findsOneWidget);
+      await type(tester, '5 0 0 0');
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+      expect(repo.created.single.categoryId, 10);
+      expect(repo.created.single.pocketId, isNull);
+    });
+
+    testWidgets('preset kantong otomatis menentukan kategori yang dikirim saat simpan', (tester) async {
+      await pump(tester, pockets: [makan], accounts: wallets, presetPocketId: makan.id, presetAccountId: 1);
+      await tester.enterText(noteField, 'Belanja baju');
+      await tester.pump();
+      expect(find.text('Makan & Minum'), findsOneWidget);
+      await type(tester, '5 0 0 0');
+      await tester.tap(find.text('Simpan'));
+      await tester.pumpAndSettle();
+      expect(repo.created.single.categoryId, 10);
+      expect(repo.created.single.pocketId, makan.id);
+    });
+
     testWidgets('pemilih hanya pada Keluar; opsi hanya kantong aktif terhubung dompet + Saldo Bebas', (tester) async {
       await pump(tester, lastAccountId: 1, pockets: [makan, goal], accounts: wallets, summary: figmaSummary);
       expect(find.text('Sumber Alokasi'), findsOneWidget);

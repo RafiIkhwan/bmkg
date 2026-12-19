@@ -164,8 +164,9 @@ void main() {
     expect(find.text('Aktif'), findsOneWidget);
     expect(find.text('Arsip'), findsOneWidget);
     expect(find.byType(BmkgPocketCard), findsOneWidget);
-    expect(find.text('Pos Kantong (1)'), findsOneWidget);
-    expect(find.text('Tabungan Goal (2)'), findsOneWidget);
+    expect(find.textContaining('Pos Kantong'), findsNothing);
+    expect(find.textContaining('Tabungan Goal'), findsNothing);
+    expect(find.text('Makan & Minum'), findsOneWidget);
     expect(find.text('Uang Makan Bulanan'), findsOneWidget);
     expect(find.text('Saldo Kantong'), findsOneWidget);
     expect(find.descendant(of: find.byType(BmkgPocketCard), matching: find.text('Rp 800.000')), findsOneWidget);
@@ -204,14 +205,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Warisan'), findsOneWidget); // legacy completed pocket in active Kantong
     expect(find.text('Selesai'), findsOneWidget); // badge in card header
-    expect(find.bySemanticsLabel('Arsip, 1 item'), findsOneWidget);
+    expect(find.bySemanticsLabel('Arsip, 1 item'), findsNothing);
     await tester.tap(find.text('Arsip'));
     await tester.pumpAndSettle();
     expect(find.text('Makan Lama'), findsOneWidget);
     expect(find.text('Diarsipkan'), findsOneWidget);
     await tester.tap(find.text('Goals'));
     await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel('Selesai, 1 item'), findsOneWidget);
+    expect(find.bySemanticsLabel('Selesai, 1 item'), findsNothing);
     await tester.tap(find.text('Selesai'));
     await tester.pumpAndSettle();
     expect(find.text('Tiket'), findsOneWidget);
@@ -485,6 +486,8 @@ void main() {
     expect(find.text('Cairkan'), findsOneWidget);
     expect(find.text('Arsipkan'), findsOneWidget);
     expect(find.text('Riwayat alokasi'), findsOneWidget);
+    expect(find.text('Gajian'), findsNothing);
+    await tapSheet(tester, 'Riwayat alokasi');
     expect(find.text('Gajian'), findsOneWidget);
     expect(find.text('+Rp 300.000'), findsOneWidget);
   });

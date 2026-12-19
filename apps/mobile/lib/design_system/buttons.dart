@@ -73,9 +73,10 @@ class BmkgButton extends StatelessWidget {
     final style = ButtonStyle(
       visualDensity: VisualDensity.standard,
       minimumSize: WidgetStatePropertyAll(Size(expand ? double.infinity : size.height, size.height)),
-      fixedSize: expand ? null : null,
       padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: size == BmkgButtonSize.md ? 20 : 16, vertical: 0)),
       elevation: const WidgetStatePropertyAll(0),
+      shadowColor: const WidgetStatePropertyAll(Colors.transparent),
+      surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
       animationDuration: const Duration(milliseconds: 150),
       shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(BmkgRadius.r12))),
       side: variant == BmkgButtonVariant.destructive ? WidgetStatePropertyAll(BorderSide(color: c.expenseAlpha16)) : null,
@@ -91,9 +92,8 @@ class BmkgButton extends StatelessWidget {
         if (s.contains(WidgetState.disabled)) return solid ? c.textSecondary : c.textMuted;
         return fg;
       }),
-      overlayColor: WidgetStateProperty.resolveWith(
-        (s) => s.contains(WidgetState.pressed) ? pressed.withValues(alpha: 0.14) : Colors.transparent,
-      ),
+      overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+      splashFactory: NoSplash.splashFactory,
     );
     final spinner = SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg, backgroundColor: fg.withValues(alpha: 0.3)));
     final content = loading

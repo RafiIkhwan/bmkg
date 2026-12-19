@@ -22,6 +22,7 @@ import '../../design_system/tokens.dart';
 import '../accounts/accounts_repository.dart';
 import '../accounts/accounts_screen.dart' show showAccountSheet;
 import '../pockets/pockets_repository.dart';
+import '../pockets/pocket_logic.dart' show categoryForPocket;
 import '../pockets/spending_impact.dart';
 import '../scan/scan_screen.dart';
 import 'transactions_repository.dart';
@@ -304,11 +305,12 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> w
 
   CategoryType get _categoryType => _type == TxType.income ? CategoryType.income : CategoryType.expense;
 
-  /// Category to save: manual pick, or auto-categorizer result from the note (falls back to "Lainnya").
+  /// An explicit choice wins; otherwise the selected pocket supplies the category.
   Category? _effectiveCategory(List<Category> all) {
     if (_type == TxType.transfer) return null;
     if (_categoryManuallyPicked) return all.where((k) => k.id == _categoryId).firstOrNull;
-    return autoCategoryFor(_categoryType, _note.text, all);
+    final pocket = _type == TxType.expense ? _pocketById(_pocketId) : null;
+    return pocket == null ? autoCategoryFor(_categoryType, _note.text, all) : categoryForPocket(pocket.name, all);
   }
 
   // ------------------------------------------------------------------ actions
@@ -566,7 +568,12 @@ class _TransactionFormScreenState extends ConsumerState<TransactionFormScreen> w
     );
     if (picked == null || !mounted) return;
     setState(() {
-      _pocketId = picked == -1 ? null : picked;
+      final next = picked == -1 ? null : picked;
+      if (next != _pocketId) {
+        _categoryManuallyPicked = false;
+        _categoryId = null;
+      }
+      _pocketId = next;
       _exactAmount = null;
     });
   }

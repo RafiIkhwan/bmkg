@@ -37,7 +37,7 @@ class BmkgCard extends StatelessWidget {
         shape: shape,
         animationDuration: Duration.zero,
         clipBehavior: Clip.antiAlias,
-        child: onTap == null ? padded : InkWell(onTap: onTap, child: padded),
+        child: onTap == null ? padded : InkWell(onTap: onTap, hoverColor: Colors.transparent, focusColor: Colors.transparent, child: padded),
       ),
     );
     if (onTap == null) return body;
@@ -120,9 +120,9 @@ class BmkgSectionHeader extends StatelessWidget {
             if (actionLabel != null)
               Semantics(
                 button: true,
-                child: InkWell(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
                   onTap: onAction,
-                  borderRadius: BorderRadius.circular(BmkgRadius.r8),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minWidth: BmkgSpace.tap),
                     child: Align(

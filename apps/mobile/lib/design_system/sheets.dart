@@ -14,55 +14,47 @@ Future<T?> showBmkgBottomSheet<T>(BuildContext context, {required WidgetBuilder 
   isDismissible: dismissible,
   enableDrag: dismissible,
   constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
-  builder: (ctx) => _sheetChrome(builder(ctx)),
+  builder: (ctx) => _sheetChrome(ctx, builder(ctx)),
 );
 
-Widget _sheetChrome(Widget child, {Widget? close}) => Column(
+Widget _sheetChrome(BuildContext context, Widget child, {ValueNotifier<bool>? dirty}) => Column(
   mainAxisSize: MainAxisSize.min,
   children: [
-    if (close == null)
-      const _Handle()
-    else
-      Stack(
-        alignment: Alignment.center,
-        children: [
-          const _Handle(),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(padding: const EdgeInsets.only(right: 8), child: close),
-          ),
-        ],
-      ),
+    GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragEnd: dirty == null
+          ? null
+          : (d) {
+              if (dirty.value && (d.primaryVelocity ?? 0) > 250) Navigator.maybePop(context);
+            },
+      child: const SizedBox(width: double.infinity, child: Center(child: _Handle())),
+    ),
     Flexible(child: child),
   ],
 );
 
 /// Unsaved-changes flag shared between a form and its sheet route. The form reports every change
-/// (see [DirtyAwareBottomSheet]); the route reads it to switch drag/barrier dismissal off.
+/// (see [DirtyAwareBottomSheet]); the route reads it to guard drag/barrier dismissal via PopScope.
 class SheetDirtyState extends ValueNotifier<bool> {
   SheetDirtyState() : super(false);
 }
 
-/// A form sheet whose drag and barrier dismissal follow [SheetDirtyState] live. A plain
-/// `showModalBottomSheet` fixes `enableDrag`/`isDismissible` when shown, and its drag calls
-/// `Navigator.pop` directly, so a [PopScope] alone can never stop a swipe from discarding a form.
-/// While dirty, drag/barrier are off; back and the close button ask before discarding.
+/// A form sheet without an `×` button: clean forms dismiss directly on slide-down or barrier tap,
+/// while dirty forms intercept slide-down and barrier tap via `Navigator.maybePop` so
+/// [DirtyAwareBottomSheet] asks before discarding unsaved edits.
 Future<T?> showBmkgFormSheet<T>(BuildContext context, {required Widget Function(BuildContext, SheetDirtyState) builder}) {
   final dirty = SheetDirtyState();
   final navigator = Navigator.of(context);
   final localizations = MaterialLocalizations.of(context);
   final route = _DirtySheetRoute<T>(
     dirty: dirty,
-    showClose: true,
+    askOnBarrierTap: true,
     capturedThemes: InheritedTheme.capture(from: context, to: navigator.context),
     barrierLabel: localizations.scrimLabel,
     barrierOnTapHint: localizations.scrimOnTapHint(localizations.bottomSheetLabel),
     modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor ?? context.bmkg.bgScrim,
     constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
-    builder: (ctx) => _sheetChrome(
-      builder(ctx, dirty),
-      close: BmkgIconButton(icon: BmkgIcons.close, iconSize: 20, semanticLabel: 'Tutup', onPressed: () => Navigator.maybePop(ctx)),
-    ),
+    builder: (ctx) => _sheetChrome(ctx, builder(ctx, dirty), dirty: dirty),
   );
   // Not disposed on pop: the exit animation still rebuilds the form after the future completes.
   return navigator.push(route);
@@ -81,13 +73,13 @@ Future<T?> showBmkgGuardedBottomSheet<T>(BuildContext context, {required SheetGu
   final localizations = MaterialLocalizations.of(context);
   final route = _DirtySheetRoute<T>(
     dirty: guard,
-    showClose: false,
+    askOnBarrierTap: false,
     capturedThemes: InheritedTheme.capture(from: context, to: navigator.context),
     barrierLabel: localizations.scrimLabel,
     barrierOnTapHint: localizations.scrimOnTapHint(localizations.bottomSheetLabel),
     modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor ?? context.bmkg.bgScrim,
     constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.9),
-    builder: (ctx) => _sheetChrome(builder(ctx)),
+    builder: (ctx) => _sheetChrome(ctx, builder(ctx)),
   );
   return navigator.push(route);
 }
@@ -95,7 +87,7 @@ Future<T?> showBmkgGuardedBottomSheet<T>(BuildContext context, {required SheetGu
 class _DirtySheetRoute<T> extends ModalBottomSheetRoute<T> {
   _DirtySheetRoute({
     required this.dirty,
-    required bool showClose,
+    required this.askOnBarrierTap,
     required super.builder,
     super.capturedThemes,
     super.barrierLabel,
@@ -106,6 +98,7 @@ class _DirtySheetRoute<T> extends ModalBottomSheetRoute<T> {
     dirty.addListener(_onDirty);
   }
   final ValueNotifier<bool> dirty;
+  final bool askOnBarrierTap;
 
   void _onDirty() {
     changedInternalState();
@@ -115,9 +108,9 @@ class _DirtySheetRoute<T> extends ModalBottomSheetRoute<T> {
   @override
   bool get enableDrag => !dirty.value;
   @override
-  bool get isDismissible => !dirty.value;
+  bool get isDismissible => askOnBarrierTap || !dirty.value;
   @override
-  bool get barrierDismissible => !dirty.value;
+  bool get barrierDismissible => askOnBarrierTap || !dirty.value;
 
   @override
   void dispose() {

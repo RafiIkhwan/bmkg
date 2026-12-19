@@ -23,14 +23,24 @@ import '../transactions/transactions_repository.dart';
 
 /// SCR-02 · Home (Dashboard).
 class DashboardScreen extends ConsumerWidget {
-  const DashboardScreen({super.key, required this.onAddTransaction, required this.onScan, required this.onOpenGoals, required this.onOpenHistory});
+  const DashboardScreen({
+    super.key,
+    required this.onAddTransaction,
+    required this.onScan,
+    required this.onOpenGoals,
+    this.onOpenPockets,
+    required this.onOpenHistory,
+  });
 
   /// `Catat` Quick Action and empty-state "Catat Transaksi Pertama" button: opens SCR-03.
   final VoidCallback onAddTransaction;
   final VoidCallback onScan;
 
-  /// Switches to the Pockets tab (`Disisihkan` tile, goals `Lihat semua`).
+  /// Switches to the Goals section of Pockets & Goals (Goal card / Goal prompt).
   final VoidCallback onOpenGoals;
+
+  /// Switches to the Pockets tab (`Disisihkan` tile); defaults to [onOpenGoals].
+  final VoidCallback? onOpenPockets;
 
   /// Switches to Reports > History (transactions `Lihat semua`).
   final VoidCallback onOpenHistory;
@@ -102,14 +112,15 @@ class DashboardScreen extends ConsumerWidget {
     final pending = d.summary.pendingInboxCount;
     final recent = d.summary.recent.take(4).toList();
     return [
-      _BalanceCard(summary: d.summary, onOpenWallets: () => _openWallets(context), onOpenGoals: onOpenGoals),
+      _BalanceCard(summary: d.summary, onOpenWallets: () => _openWallets(context), onOpenGoals: onOpenPockets ?? onOpenGoals),
       const SizedBox(height: 12),
       Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
-          BmkgQuickAction(icon: BmkgIcons.addCircle, label: 'Catat', onTap: onAddTransaction),
-          BmkgQuickAction(icon: BmkgIcons.scanner, label: 'Scan Nota', onTap: onScan),
-          BmkgQuickAction(icon: BmkgIcons.wallet, label: 'Dompet', onTap: () => _openWallets(context)),
+          Expanded(child: BmkgQuickAction(icon: BmkgIcons.addCircle, label: 'Catat', onTap: onAddTransaction)),
+          const SizedBox(width: 10),
+          Expanded(child: BmkgQuickAction(icon: BmkgIcons.scanner, label: 'Scan Nota', onTap: onScan)),
+          const SizedBox(width: 10),
+          Expanded(child: BmkgQuickAction(icon: BmkgIcons.wallet, label: 'Dompet', onTap: () => _openWallets(context))),
         ],
       ),
       // Compact Inbox Strip: shown only when there are pending items.

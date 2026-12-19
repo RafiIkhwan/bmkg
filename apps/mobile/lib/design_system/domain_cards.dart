@@ -20,6 +20,7 @@ class BmkgListRow extends StatelessWidget {
     this.value,
     this.onTap,
     this.chevron = true,
+    this.forceChevron = false,
     this.destructive = false,
   });
 
@@ -35,6 +36,7 @@ class BmkgListRow extends StatelessWidget {
   final String? value;
   final VoidCallback? onTap;
   final bool chevron;
+  final bool forceChevron;
   final bool destructive;
 
   @override
@@ -67,7 +69,7 @@ class BmkgListRow extends StatelessWidget {
                 child: Text(value!, style: BmkgText.body(c.textSecondary)),
               ),
             ?trailing,
-            if (chevron && onTap != null)
+            if (forceChevron || (chevron && onTap != null))
               Padding(
                 padding: const EdgeInsets.only(left: 4),
                 child: BmkgIcon(BmkgIcons.altArrowRight, size: 20, color: c.textMuted),
@@ -79,7 +81,13 @@ class BmkgListRow extends StatelessWidget {
     if (onTap == null) return row;
     return Semantics(
       button: true,
-      child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(BmkgRadius.r12), child: row),
+      child: InkWell(
+        onTap: onTap,
+        hoverColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        borderRadius: BorderRadius.circular(BmkgRadius.r12),
+        child: row,
+      ),
     );
   }
 }
@@ -116,47 +124,71 @@ class BmkgGroupCard extends StatelessWidget {
   }
 }
 
-/// Home quick action (72x80): borderless 56 shadowed circle with 28 outline `chrome` icon + label.
-class BmkgQuickAction extends StatelessWidget {
+/// Home quick action card: proportional surface tile designed for a 3-item edge-to-edge grid.
+class BmkgQuickAction extends StatefulWidget {
   const BmkgQuickAction({super.key, required this.icon, required this.label, required this.onTap});
   final String icon;
   final String label;
   final VoidCallback onTap;
 
   @override
+  State<BmkgQuickAction> createState() => _BmkgQuickActionState();
+}
+
+class _BmkgQuickActionState extends State<BmkgQuickAction> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
     final c = context.bmkg;
+    final disableAnim = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       button: true,
-      label: label,
+      label: widget.label,
       excludeSemantics: true,
-      onTap: onTap,
+      onTap: widget.onTap,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 80),
-          child: SizedBox(
-            width: 72,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: c.bgSurface,
-                    shape: BoxShape.circle,
-                    // Dark: no visible shadow, so a hairline preserves the circle edge.
-                    border: bmkgDarkBorder(c),
-                    boxShadow: bmkgCardShadow(c),
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: _pressed ? 0.97 : 1.0,
+          duration: disableAnim ? Duration.zero : const Duration(milliseconds: 110),
+          curve: Curves.easeOutCubic,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 88, minHeight: 76),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+              decoration: BoxDecoration(
+                color: c.bgSurface,
+                borderRadius: BorderRadius.circular(BmkgRadius.r16),
+                border: bmkgDarkBorder(c),
+                boxShadow: bmkgCardShadow(c),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    alignment: Alignment.center,
+                    decoration: ShapeDecoration(
+                      color: c.brandSoft,
+                      shape: ContinuousRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    child: BmkgIcon(widget.icon, role: BmkgIconRole.chrome, size: 22, color: c.brandPrimary),
                   ),
-                  child: BmkgIcon(icon, role: BmkgIconRole.chrome, size: 28, color: c.brandPrimary),
-                ),
-                const SizedBox(height: 8),
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BmkgText.caption(c.textPrimary)),
-              ],
+                  const SizedBox(height: 8),
+                  Text(
+                    widget.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BmkgText.caption(c.textPrimary).copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -245,7 +277,7 @@ class BmkgTransactionTile extends StatelessWidget {
         ? row
         : Semantics(
             button: true,
-            child: InkWell(onTap: onTap, child: row),
+            child: InkWell(onTap: onTap, hoverColor: Colors.transparent, focusColor: Colors.transparent, child: row),
           );
   }
 }
@@ -264,7 +296,6 @@ class BmkgGoalCard extends StatelessWidget {
     this.isPriority = false,
     this.compact = false,
     this.onTap,
-    this.onMenu,
     this.accountBadgeText,
     this.statusBadgeText,
     this.statusBadgeTone = BmkgBadgeTone.neutral,
@@ -281,7 +312,6 @@ class BmkgGoalCard extends StatelessWidget {
   final bool isPriority;
   final bool compact;
   final VoidCallback? onTap;
-  final VoidCallback? onMenu;
 
   /// Neutral source-wallet badge in the header (spec C 35.3); null renders nothing.
   final String? accountBadgeText;
@@ -302,7 +332,7 @@ class BmkgGoalCard extends StatelessWidget {
         semanticLabel: '$name, $amountText${targetText != null ? ' dari $targetText' : ''}, $pct persen',
         child: Row(
           children: [
-            BmkgIconBadge(icon: BmkgIcons.moneyBag, fg: c.brandPrimary, bg: c.brandSoft),
+            BmkgIconBadge(icon: BmkgIcons.target, fg: c.brandPrimary, bg: c.brandSoft),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -335,7 +365,6 @@ class BmkgGoalCard extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             BmkgProgressRing(progress: progress),
-            if (onMenu != null) BmkgIconButton(icon: BmkgIcons.menuDots, semanticLabel: 'Menu $name', style: BmkgIconButtonStyle.ghost, onPressed: onMenu),
           ],
         ),
       );
@@ -349,24 +378,16 @@ class BmkgGoalCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (isPriority || statusBadgeText != null || accountBadgeText != null || onMenu != null)
+          if (isPriority || statusBadgeText != null || accountBadgeText != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
                 children: [
-                  Expanded(
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      children: [
-                        if (isPriority) const BmkgBadge('Prioritas', tone: BmkgBadgeTone.brand, icon: BmkgIcons.star),
-                        if (statusBadgeText != null) BmkgBadge(statusBadgeText!, tone: statusBadgeTone, icon: statusBadgeIcon),
-                        if (accountBadgeText != null) BmkgBadge(accountBadgeText!, tone: BmkgBadgeTone.neutral),
-                      ],
-                    ),
-                  ),
-                  if (onMenu != null)
-                    BmkgIconButton(icon: BmkgIcons.menuDots, semanticLabel: 'Menu $name', style: BmkgIconButtonStyle.ghost, onPressed: onMenu),
+                  if (isPriority) const BmkgBadge('Prioritas', tone: BmkgBadgeTone.brand, icon: BmkgIcons.star),
+                  if (statusBadgeText != null) BmkgBadge(statusBadgeText!, tone: statusBadgeTone, icon: statusBadgeIcon),
+                  if (accountBadgeText != null) BmkgBadge(accountBadgeText!, tone: BmkgBadgeTone.neutral),
                 ],
               ),
             ),
@@ -566,7 +587,6 @@ class BmkgPocketCard extends StatelessWidget {
     required this.amountText,
     this.accountBadgeText,
     this.onTap,
-    this.onMenu,
     this.onTopUp,
     this.onWithdraw,
     this.onUse,
@@ -582,7 +602,6 @@ class BmkgPocketCard extends StatelessWidget {
   final BmkgBadgeTone statusBadgeTone;
   final String? statusBadgeIcon;
   final VoidCallback? onTap;
-  final VoidCallback? onMenu;
   final VoidCallback? onTopUp;
   final VoidCallback? onWithdraw;
   final VoidCallback? onUse;
@@ -616,7 +635,6 @@ class BmkgPocketCard extends StatelessWidget {
                 ),
               ],
               if (accountBadgeText != null) ...[const SizedBox(width: 8), Flexible(child: BmkgBadge(accountBadgeText!, tone: BmkgBadgeTone.neutral))],
-              if (onMenu != null) BmkgIconButton(icon: BmkgIcons.menuDots, semanticLabel: 'Menu $name', style: BmkgIconButtonStyle.ghost, onPressed: onMenu),
             ],
           ),
           const SizedBox(height: 12),
@@ -731,7 +749,8 @@ class BmkgAccountCard extends StatelessWidget {
             },
       leading: BmkgIconBadge(icon: BmkgIcons.accountType(type), fg: c.brandPrimary, bg: c.brandSoft),
       trailing: Text(balanceText, style: BmkgText.bodyStrong(archived ? c.textMuted : c.textPrimary, true)),
-      onTap: onTap,
+      onTap: showBar ? null : onTap,
+      forceChevron: showBar && onTap != null,
     );
     if (!showBar) return row;
     final fraction = allocatedFraction!.clamp(0.0, 1.0);
@@ -777,7 +796,15 @@ class BmkgAccountCard extends StatelessWidget {
       label: '$name, $balanceText, Bebas $freeText, Disisihkan $allocatedText',
       excludeSemantics: true,
       onTap: onTap,
-      child: body,
+      child: onTap == null
+          ? body
+          : InkWell(
+              onTap: onTap,
+              hoverColor: Colors.transparent,
+              focusColor: Colors.transparent,
+              borderRadius: BorderRadius.circular(BmkgRadius.r12),
+              child: body,
+            ),
     );
   }
 }

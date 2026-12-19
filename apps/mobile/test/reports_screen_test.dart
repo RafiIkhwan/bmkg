@@ -196,10 +196,9 @@ void main() {
     });
   }
 
-  testWidgets('export CSV: loading state, history filters forwarded, API error shown', (tester) async {
+  testWidgets('export CSV: full-width button setelah pengeluaran per kategori, loading state, filter diteruskan', (tester) async {
     await pump(tester);
     await tester.pumpAndSettle();
-    await openHistory(tester);
     final container = ProviderScope.containerOf(tester.element(find.byType(ReportsScreen)));
     container.read(historyFilterProvider.notifier).apply(type: TxType.expense, categoryId: 10, accountId: 2);
     await tester.pumpAndSettle();
@@ -210,19 +209,22 @@ void main() {
       code: 'EXPORT_TOO_LARGE',
       title: 'Export terlalu besar',
     );
-    expect(find.text('Export'), findsOneWidget); // visible pill, not icon-only
-    await tester.tap(find.bySemanticsLabel('Export CSV'));
+    final exportBtn = find.widgetWithText(FilledButton, 'Unduh Laporan CSV');
+    await tester.ensureVisible(exportBtn);
+    await tester.pumpAndSettle();
+    expect(exportBtn, findsOneWidget);
+    await tester.tap(exportBtn);
     await tester.pump();
-    expect(find.bySemanticsLabel('Export CSV, sedang diproses'), findsOneWidget);
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text('Menyiapkan Laporan CSV…'), findsOneWidget);
+    expect(find.bySemanticsLabel('Unduh Laporan CSV, sedang memproses'), findsOneWidget);
     // Double-tap while loading does not trigger a second export.
-    await tester.tap(find.bySemanticsLabel('Export CSV, sedang diproses'), warnIfMissed: false);
+    await tester.tap(find.bySemanticsLabel('Unduh Laporan CSV, sedang memproses'), warnIfMissed: false);
     expect(reports.exportedFilter, const HistoryFilter(type: TxType.expense, categoryId: 10, accountId: 2));
     reports.exportHold!.complete();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('melebihi 10.000 baris'), findsOneWidget);
-    expect(find.bySemanticsLabel('Export CSV'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Unduh Laporan CSV'), findsOneWidget);
     expect(shared, isEmpty);
     await drainToast(tester);
   });
@@ -233,9 +235,12 @@ void main() {
     final container = ProviderScope.containerOf(tester.element(find.byType(ReportsScreen)));
     container.read(historyFilterProvider.notifier).apply(type: TxType.income, accountId: 1);
     await tester.pumpAndSettle();
+    final exportBtn = find.widgetWithText(FilledButton, 'Unduh Laporan CSV');
+    await tester.ensureVisible(exportBtn);
+    await tester.pumpAndSettle();
     // Real file IO does not run in testWidgets' fake-async zone: tap inside runAsync.
     await tester.runAsync(() async {
-      await tester.tap(find.bySemanticsLabel('Export CSV'));
+      await tester.tap(exportBtn);
       await waitForSharedExport();
     });
     await tester.pump();
@@ -250,7 +255,7 @@ void main() {
   });
 
   group('Ringkasan', () {
-    testWidgets('default: cashflow card, donut with total in the middle, two-line category breakdown', (tester) async {
+    testWidgets('default: simplified cashflow card, donut with total in the middle, two-line category breakdown', (tester) async {
       await pump(tester);
       await tester.pumpAndSettle();
       final month = jakartaToday();
@@ -258,8 +263,8 @@ void main() {
       expect(find.text('+Rp 2.550.000'), findsOneWidget);
       expect(find.text('Rp 9.000.000'), findsOneWidget);
       expect(find.text('Rp 6.450.000'), findsNWidgets(2)); // cashflow card + donut center total
-      expect(find.text('Rata-rata surplus Rp 850.000/bln (dipakai untuk estimasi Goal).'), findsOneWidget);
-      expect(find.text('Tanpa transfer antar dompet'), findsOneWidget);
+      expect(find.text('Tanpa transfer antar dompet'), findsNothing);
+      expect(find.textContaining('dipakai untuk estimasi Goal'), findsNothing);
 
       expect(find.text('Pengeluaran per kategori'), findsOneWidget);
       expect(find.byType(BmkgDonutChart), findsOneWidget);
@@ -440,7 +445,6 @@ void main() {
       await pump(tester, hidden: true);
       await tester.pumpAndSettle();
       expect(find.textContaining('Rp'), findsNothing);
-      expect(find.text('Nominal disembunyikan. Persentase tetap tampil.'), findsOneWidget);
       expect(find.text('38%'), findsOneWidget);
       expect(find.text(maskedAmount), findsWidgets);
     });
@@ -585,11 +589,14 @@ void main() {
     testWidgets('double-tap Export hanya satu panggilan share', (tester) async {
       await pump(tester);
       await tester.pumpAndSettle();
+      final exportBtn = find.widgetWithText(FilledButton, 'Unduh Laporan CSV');
+      await tester.ensureVisible(exportBtn);
+      await tester.pumpAndSettle();
       await tester.runAsync(() async {
         reports.exportHold = Completer<void>();
-        await tester.tap(find.bySemanticsLabel('Export CSV'));
+        await tester.tap(exportBtn);
         await Future<void>.delayed(const Duration(milliseconds: 100));
-        await tester.tap(find.bySemanticsLabel('Export CSV'), warnIfMissed: false);
+        await tester.tap(exportBtn, warnIfMissed: false);
         await Future<void>.delayed(const Duration(milliseconds: 100));
         reports.exportHold!.complete();
         await waitForSharedExport();

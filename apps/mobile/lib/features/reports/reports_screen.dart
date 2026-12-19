@@ -165,7 +165,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         title: 'Laporan',
         type: BmkgTopBarType.root,
         actions: [
-          BmkgTopBarAction(icon: BmkgIcons.send, label: 'Export CSV', pillLabel: 'Export', loading: _exporting, onPressed: _exporting ? null : _export),
           BmkgTopBarAction(icon: BmkgIcons.calendar, label: 'Pilih rentang tanggal', onPressed: _pickCustom),
         ],
       ),
@@ -230,6 +229,15 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                                 ref.read(historyFilterProvider.notifier).apply(type: TxType.expense, categoryId: categoryId);
                                 setState(() => _sub = _Sub.history);
                               },
+                            ),
+                            const SizedBox(height: 12),
+                            BmkgButton(
+                              label: 'Unduh Laporan CSV',
+                              loadingLabel: 'Menyiapkan Laporan CSV…',
+                              icon: BmkgIcons.fileDownload,
+                              variant: BmkgButtonVariant.secondary,
+                              loading: _exporting,
+                              onPressed: _exporting ? null : _export,
                             ),
                           ],
                           (null, final error?) => [
@@ -307,19 +315,11 @@ class _SummaryCard extends ConsumerWidget {
     String money(String v, {String prefix = ''}) => hidden ? maskedAmount : '$prefix${formatRupiah(v)}';
     final net = toCents(report.netSurplus);
     final netColor = net > 0 ? c.incomeText : (net < 0 ? c.expenseText : c.textPrimary);
-    final avg = report.monthlySurplus;
-    final note = switch (report.surplusSource) {
-      _ when hidden => 'Nominal disembunyikan. Persentase tetap tampil.',
-      'history' when avg != null => 'Rata-rata surplus ${formatRupiah(avg)}/bln (dipakai untuk estimasi Goal).',
-      'target' when avg != null => 'Estimasi Goal memakai target tabungan ${formatRupiah(avg)}/bln sampai riwayatmu 30 hari.',
-      _ => null,
-    };
-    // Figma: icon badge 28 + label 11 + value 13/20.
     Widget metric(String label, String amount, Color color, {required String icon, required Color bg}) => Expanded(
       child: Row(
         children: [
-          BmkgIconBadge(icon: icon, fg: color, bg: bg, size: 28, iconSize: 16),
-          const SizedBox(width: 8),
+          BmkgIconBadge(icon: icon, fg: color, bg: bg, size: 32, iconSize: 18),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -338,35 +338,30 @@ class _SummaryCard extends ConsumerWidget {
       ),
     );
     return BmkgCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Figma: title on the left, "Tanpa transfer antar dompet" on the right; wraps at large text scales.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 8,
-            runSpacing: 2,
-            children: [
-              Text('${net < 0 ? 'Defisit Bersih' : 'Surplus Bersih'} · ${_periodLabel(range, report)}', style: BmkgText.caption(c.textSecondary)),
-              Text('Tanpa transfer antar dompet', style: BmkgText.caption(c.textSecondary)),
-            ],
+          Text(
+            '${net < 0 ? 'Defisit Bersih' : 'Surplus Bersih'} · ${_periodLabel(range, report)}',
+            style: BmkgText.caption(c.textSecondary),
           ),
+          const SizedBox(height: 2),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(money(report.netSurplus, prefix: net > 0 ? '+' : ''), style: BmkgText.amountDisplay(netColor)),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 12),
+          Divider(height: 1, thickness: 1, color: c.borderSubtle),
+          const SizedBox(height: 12),
           Row(
             children: [
               metric('Pemasukan', report.income, c.incomeText, icon: BmkgIcons.arrowLeftDown, bg: c.incomeBg),
-              const SizedBox(width: 12),
+              Container(width: 1, height: 32, margin: const EdgeInsets.symmetric(horizontal: 12), color: c.borderSubtle),
               metric('Pengeluaran', report.expense, c.expenseText, icon: BmkgIcons.arrowRightUp, bg: c.expenseBg),
             ],
           ),
-          // Intentional functional deviation from Figma: Goal estimate source / Hide Balance note.
-          if (note != null) ...[const SizedBox(height: 8), Text(note, style: BmkgText.caption(c.textSecondary, true).copyWith(fontWeight: FontWeight.w400))],
         ],
       ),
     );

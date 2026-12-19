@@ -198,6 +198,8 @@ void main() {
         BmkgIcons.letter,
         BmkgIcons.letterOpened,
         BmkgIcons.send,
+        BmkgIcons.fileDownload,
+        BmkgIcons.target,
         BmkgIcons.userPlus,
         BmkgIcons.users,
         BmkgIcons.user,

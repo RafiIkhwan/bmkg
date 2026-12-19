@@ -129,13 +129,22 @@ class BmkgSegmentControl<T> extends StatelessWidget {
 /// Selected = `brand/primary` + `text/on-brand` (per Figma `BmkgPillChip`).
 /// Optional [leadingIcon] and [onClear] (e.g. date range pill `1-15 Des x`).
 class BmkgPillChip extends StatelessWidget {
-  const BmkgPillChip({super.key, required this.label, required this.onTap, this.selected = false, this.leadingIcon, this.onClear});
+  const BmkgPillChip({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.selected = false,
+    this.leadingIcon,
+    this.onClear,
+    this.badgeCount = 0,
+  });
 
   final String label;
   final VoidCallback? onTap;
   final bool selected;
   final String? leadingIcon;
   final VoidCallback? onClear;
+  final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
@@ -148,6 +157,7 @@ class BmkgPillChip extends StatelessWidget {
       border: Border.all(color: selected ? c.brandPrimary : c.borderSubtle),
     );
     final labelStyle = BmkgText.caption(fg, true).copyWith(fontWeight: FontWeight.w600);
+    final semanticLabel = badgeCount > 0 ? '$label, $badgeCount item' : label;
     void handleTap() {
       if (onTap == null) return;
       HapticFeedback.selectionClick();
@@ -158,7 +168,7 @@ class BmkgPillChip extends StatelessWidget {
       return Semantics(
         button: true,
         selected: selected,
-        label: label,
+        label: semanticLabel,
         excludeSemantics: true,
         onTap: onTap,
         child: GestureDetector(
@@ -179,6 +189,23 @@ class BmkgPillChip extends StatelessWidget {
                   children: [
                     if (leadingIcon != null) ...[BmkgIcon(leadingIcon!, size: 16, color: fg), const SizedBox(width: 6)],
                     Text(label, style: labelStyle),
+                    if (badgeCount > 0) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: selected ? c.textOnBrand.withValues(alpha: 0.22) : c.brandSoft,
+                          borderRadius: BorderRadius.circular(BmkgRadius.full),
+                        ),
+                        child: Text(
+                          badgeCount > 99 ? '99+' : '$badgeCount',
+                          maxLines: 1,
+                          style: BmkgText.caption(selected ? c.textOnBrand : c.brandText, true).copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

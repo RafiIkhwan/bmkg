@@ -199,7 +199,13 @@ class BmkgBottomNav extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  BmkgIcon(_tabs[i].icon, role: active ? BmkgIconRole.emphasis : BmkgIconRole.chrome, size: 24, color: color),
+                  BmkgIcon(
+                    _tabs[i].icon,
+                    role: active ? BmkgIconRole.emphasis : BmkgIconRole.chrome,
+                    originalStroke: !active,
+                    size: 24,
+                    color: color,
+                  ),
                   const SizedBox(height: 4),
                   Text(_tabs[i].label, maxLines: 1, overflow: TextOverflow.ellipsis, style: BmkgText.caption(active ? c.brandText : c.textMuted)),
                 ],
@@ -388,7 +394,7 @@ class _ModernFabState extends State<_ModernFab> {
                   ),
               ],
             ),
-            child: BmkgIcon(BmkgIcons.add, size: 26, color: c.textOnBrand),
+            child: BmkgIcon(BmkgIcons.add, originalStroke: true, size: 26, color: c.textOnBrand),
           ),
         ),
       ),

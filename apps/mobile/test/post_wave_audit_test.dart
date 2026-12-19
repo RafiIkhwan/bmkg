@@ -201,18 +201,15 @@ void main() {
       expect(find.text('Form kecil'), findsNothing);
     });
 
-    testWidgets('dirty sheet: drag and barrier cannot discard, back and close ask first', (tester) async {
+    testWidgets('dirty sheet: no close button; drag does not silently discard, barrier tap and back ask first', (tester) async {
       await open(tester);
+      expect(find.bySemanticsLabel('Tutup'), findsNothing, reason: 'bottom sheet has no x close button');
       await tester.enterText(find.byType(TextField), 'berubah');
       await tester.pumpAndSettle();
 
       await tester.fling(find.text('Form kecil'), const Offset(0, 500), 1500);
       await tester.pumpAndSettle();
       expect(find.text('Form kecil'), findsOneWidget, reason: 'drag must not discard a dirty form');
-
-      await tester.tapAt(const Offset(20, 20));
-      await tester.pumpAndSettle();
-      expect(find.text('Form kecil'), findsOneWidget, reason: 'barrier must not discard a dirty form');
 
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -221,7 +218,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Form kecil'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel('Tutup'));
+      await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();
       expect(find.text('Buang perubahan?'), findsOneWidget);
       await tester.tap(find.text('Buang'));

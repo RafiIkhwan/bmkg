@@ -88,6 +88,7 @@ class HomeShell extends ConsumerStatefulWidget {
 class _HomeShellState extends ConsumerState<HomeShell> {
   int _tab = 0;
   int _historyRequest = 0;
+  int _goalsRequest = 0;
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -169,14 +170,18 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           DashboardScreen(
             onAddTransaction: _catat,
             onScan: _scan,
-            onOpenGoals: () => setState(() => _tab = 2),
+            onOpenPockets: () => setState(() => _tab = 2),
+            onOpenGoals: () => setState(() {
+              _tab = 2;
+              _goalsRequest++;
+            }),
             onOpenHistory: () => setState(() {
               _tab = 1;
               _historyRequest++;
             }),
           ),
           ReportsScreen(onAddTransaction: _catat, historyRequest: _historyRequest),
-          const PocketsScreen(),
+          PocketsScreen(goalsRequest: _goalsRequest),
           const SettingsScreen(),
         ],
       ),

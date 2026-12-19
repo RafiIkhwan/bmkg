@@ -23,7 +23,7 @@ import '../../design_system/tokens.dart';
 import '../accounts/accounts_repository.dart';
 import '../accounts/accounts_screen.dart' show showAccountSheet;
 import '../transactions/transaction_form_screen.dart' show openTransactionForm;
-import '../transactions/transactions_repository.dart' show refreshAfterWrite;
+import '../transactions/transactions_repository.dart' show dashboardProvider, ledgerRevisionProvider, refreshAfterWrite;
 import 'pocket_logic.dart';
 import 'pockets_repository.dart';
 
@@ -102,15 +102,29 @@ String _amountString(int cents) => cents % 100 == 0 ? '${cents ~/ 100}' : fromCe
 
 /// SCR-06 · Pockets & Goals. Allocated funds are virtual: wallet balances do not move.
 class PocketsScreen extends ConsumerStatefulWidget {
-  const PocketsScreen({super.key});
+  const PocketsScreen({super.key, this.goalsRequest = 0});
+
+  /// Incremented whenever Home opens a Goal or the Goal prompt: switches directly to the `Goals` tab.
+  final int goalsRequest;
 
   @override
   ConsumerState<PocketsScreen> createState() => _PocketsScreenState();
 }
 
 class _PocketsScreenState extends ConsumerState<PocketsScreen> {
-  PocketTab _tab = PocketTab.pocket;
+  late PocketTab _tab = widget.goalsRequest > 0 ? PocketTab.goal : PocketTab.pocket;
   final _sub = <PocketTab, PocketSubTab>{PocketTab.pocket: PocketSubTab.active, PocketTab.goal: PocketSubTab.active};
+
+  @override
+  void didUpdateWidget(PocketsScreen old) {
+    super.didUpdateWidget(old);
+    if (widget.goalsRequest != old.goalsRequest) {
+      setState(() {
+        _tab = PocketTab.goal;
+        _sub[PocketTab.goal] = PocketSubTab.active;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -175,8 +189,18 @@ class _PocketsScreenState extends ConsumerState<PocketsScreen> {
     final shown = pocketsFor(d.pockets, _tab, sub);
     final priority = _tab == PocketTab.goal && sub == PocketSubTab.active ? shown.where((p) => p.isPriority).firstOrNull : null;
     final ordered = [?priority, ...shown.where((p) => p.id != priority?.id)];
-    void create() => showPocketSheet(context, kind: _tab == PocketTab.pocket ? PocketKind.pocket : PocketKind.goal, summary: d.summary);
+    final isGoalTab = _tab == PocketTab.goal;
+    void create() => showPocketSheet(context, kind: isGoalTab ? PocketKind.goal : PocketKind.pocket, summary: d.summary);
     return [
+      BmkgSegmentControl<PocketTab>(
+        segments: const [
+          BmkgSegment(value: PocketTab.pocket, label: 'Kantong'),
+          BmkgSegment(value: PocketTab.goal, label: 'Goals'),
+        ],
+        selected: _tab,
+        onChanged: (t) => setState(() => _tab = t),
+      ),
+      const SizedBox(height: 12),
       if (free < 0) ...[
         BmkgStatusBanner(
           kind: BmkgBannerKind.deficit,
@@ -188,35 +212,55 @@ class _PocketsScreenState extends ConsumerState<PocketsScreen> {
         ),
         const SizedBox(height: 12),
       ],
-      _SummaryCard(summary: d.summary),
-      const SizedBox(height: 12),
-      BmkgSegmentControl<PocketTab>(
-        segments: const [
-          BmkgSegment(value: PocketTab.pocket, label: 'Kantong'),
-          BmkgSegment(value: PocketTab.goal, label: 'Goals'),
-        ],
-        selected: _tab,
-        onChanged: (t) => setState(() => _tab = t),
+      _SummaryCard(
+        summary: d.summary,
+        pockets: d.pockets,
+        activeTab: _tab,
+        onSelectTab: (t) => setState(() => _tab = t),
       ),
       const SizedBox(height: 8),
-      BmkgSegmentControl<PocketSubTab>(
-        segments: [
-          const BmkgSegment(value: PocketSubTab.active, label: 'Aktif'),
-          if (_tab == PocketTab.goal)
-            BmkgSegment(value: PocketSubTab.completed, label: 'Selesai', badgeCount: badgeCountFor(d.pockets, _tab, PocketSubTab.completed)),
-          BmkgSegment(value: PocketSubTab.archived, label: 'Arsip', badgeCount: badgeCountFor(d.pockets, _tab, PocketSubTab.archived)),
-        ],
-        selected: sub,
-        onChanged: (s) => setState(() => _sub[_tab] = s),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            BmkgPillChip(label: 'Aktif', selected: sub == PocketSubTab.active, onTap: () => setState(() => _sub[_tab] = PocketSubTab.active)),
+            if (isGoalTab) ...[
+              const SizedBox(width: 8),
+              BmkgPillChip(
+                label: 'Selesai',
+                selected: sub == PocketSubTab.completed,
+                badgeCount: badgeCountFor(d.pockets, _tab, PocketSubTab.completed),
+                onTap: () => setState(() => _sub[_tab] = PocketSubTab.completed),
+              ),
+            ],
+            const SizedBox(width: 8),
+            BmkgPillChip(
+              label: 'Arsip',
+              selected: sub == PocketSubTab.archived,
+              badgeCount: badgeCountFor(d.pockets, _tab, PocketSubTab.archived),
+              onTap: () => setState(() => _sub[_tab] = PocketSubTab.archived),
+            ),
+          ],
+        ),
       ),
-      const SizedBox(height: 12),
+      Padding(
+        padding: const EdgeInsets.only(top: 2, bottom: 10),
+        child: Text(
+          isGoalTab
+              ? 'Target tabungan impian dengan pantauan progres & estimasi waktu tercapai.'
+              : 'Pos anggaran belanja (Makan, Kos, Transport) yang siap dipakai saat mencatat pengeluaran.',
+          style: BmkgText.caption(c.textSecondary).copyWith(fontWeight: FontWeight.w400),
+        ),
+      ),
       if (d.pockets.isEmpty)
         BmkgEmptyState(
           compact: true,
-          icon: BmkgIcons.moneyBag,
-          title: 'Belum ada Kantong atau Goal',
-          message: 'Sisihkan dana untuk Dana Darurat atau target barang impianmu. Penyisihan bersifat virtual, saldo dompet tidak berpindah.',
-          actionLabel: 'Buat Kantong Pertama',
+          icon: isGoalTab ? BmkgIcons.target : BmkgIcons.moneyBag,
+          title: isGoalTab ? 'Belum ada Goal tabungan' : 'Belum ada Kantong atau Goal',
+          message: isGoalTab
+              ? 'Tentukan target barang impian atau Dana Darurat, kami bantu hitung estimasi kapan tercapai.'
+              : 'Sisihkan dana untuk pos anggaran belanja atau target tabunganmu. Penyisihan bersifat virtual, saldo dompet tidak berpindah.',
+          actionLabel: isGoalTab ? 'Buat Goal Pertama' : 'Buat Kantong Pertama',
           onAction: create,
         )
       else if (shown.isEmpty)
@@ -233,12 +277,11 @@ class _PocketsScreenState extends ConsumerState<PocketsScreen> {
             pocket: p,
             hero: p.id == priority?.id,
             onTap: () => showPocketDetailSheet(context, p, d.summary),
-            onMenu: _actionsFor(p).isEmpty ? null : () => _showActionMenu(context, ref, p, d.summary),
             onTopUp: _actionsFor(p).contains(_PocketAction.topUp) ? () => showAllocationSheet(context, p, d.summary) : null,
             onWithdraw: _actionsFor(p).contains(_PocketAction.withdraw) ? () => showAllocationSheet(context, p, d.summary, withdraw: true) : null,
             onUse: _actionsFor(p).contains(_PocketAction.use) ? () => _usePocket(context, p) : null,
             onCashOut: p.reached ? () => showCashOutSheet(context, p, d.summary) : null,
-            onComplete: p.reached ? () => _completeGoal(context, ref, p) : null,
+            onComplete: p.reached ? () => _completeGoal(context, p) : null,
           ),
           const SizedBox(height: 12),
         ],
@@ -246,6 +289,7 @@ class _PocketsScreenState extends ConsumerState<PocketsScreen> {
   }
 
   Widget _emptyFor(PocketSubTab sub, VoidCallback create) {
+    final isGoalTab = _tab == PocketTab.goal;
     final (title, message, cta) = switch ((_tab, sub)) {
       (PocketTab.pocket, PocketSubTab.active) => ('Tidak ada kantong aktif', 'Buat kantong untuk menyisihkan dana belanja dari dompetmu.', 'Buat Kantong'),
       (PocketTab.pocket, _) => ('Belum ada kantong diarsipkan', 'Kantong yang kamu arsipkan muncul di sini.', null),
@@ -253,7 +297,14 @@ class _PocketsScreenState extends ConsumerState<PocketsScreen> {
       (PocketTab.goal, PocketSubTab.completed) => ('Belum ada Goal selesai', 'Goal yang ditandai selesai atau dicairkan muncul di sini.', null),
       (PocketTab.goal, _) => ('Belum ada Goal diarsipkan', 'Goal yang kamu arsipkan muncul di sini.', null),
     };
-    return BmkgEmptyState(compact: true, icon: BmkgIcons.moneyBag, title: title, message: message, actionLabel: cta, onAction: cta == null ? null : create);
+    return BmkgEmptyState(
+      compact: true,
+      icon: isGoalTab ? BmkgIcons.target : BmkgIcons.moneyBag,
+      title: title,
+      message: message,
+      actionLabel: cta,
+      onAction: cta == null ? null : create,
+    );
   }
 }
 
@@ -270,27 +321,36 @@ Future<bool> _guardStatus(Pocket p, Future<bool> Function() body) async {
   }
 }
 
+void _refreshAll(ProviderContainer container) {
+  container.invalidate(accountsProvider);
+  container.invalidate(dashboardProvider);
+  container.invalidate(pocketsProvider);
+  container.read(ledgerRevisionProvider.notifier).bump();
+}
+
 /// Runs a pocket write, refreshes every balance view, and reports the outcome in a toast
 /// (or via [onError] when the caller is a form that stays open, sweep C4).
+/// Uses [ProviderContainer] from the caller [context] so popping a detail sheet never
+/// invalidates an unmounted sheet [WidgetRef].
 Future<bool> _run(
   BuildContext context,
-  WidgetRef ref,
   Future<void> Function(PocketsRepository) action,
   String done, {
   void Function(ApiException)? onError,
 }) async {
+  final container = ProviderScope.containerOf(context, listen: false);
   try {
-    await action(ref.read(pocketsRepositoryProvider));
-    refreshAfterWrite(ref);
+    await action(container.read(pocketsRepositoryProvider));
+    _refreshAll(container);
     if (context.mounted) showBmkgToast(context, message: done);
     return true;
   } on ApiException catch (e) {
-    if (_conflictCodes.contains(e.code)) refreshAfterWrite(ref);
+    if (_conflictCodes.contains(e.code)) _refreshAll(container);
     if (e.status != 401 && context.mounted) {
       if (onError != null) {
         onError(e);
       } else {
-        final hidden = ref.read(hideBalanceProvider);
+        final hidden = container.read(hideBalanceProvider);
         showBmkgToast(context, message: _maskedError(hidden, e.message), tone: BmkgTone.error);
       }
     }
@@ -298,25 +358,24 @@ Future<bool> _run(
   }
 }
 
-Future<bool> _completeGoal(BuildContext context, WidgetRef ref, Pocket p) => _guardStatus(
+Future<bool> _completeGoal(BuildContext context, Pocket p) => _guardStatus(
   p,
   () => _run(
     context,
-    ref,
     (r) async => r.setStatus(p.id, PocketStatus.completed),
     '${p.name} ditandai selesai. Saldo tetap tersisih dan masih bisa diubah atau ditarik.',
   ),
 );
 
-Future<bool> _activatePocket(BuildContext context, WidgetRef ref, Pocket p, {void Function(ApiException)? onError}) =>
-    _guardStatus(p, () => _run(context, ref, (r) async => r.setStatus(p.id, PocketStatus.active), '${p.name} aktif lagi.', onError: onError));
+Future<bool> _activatePocket(BuildContext context, Pocket p, {void Function(ApiException)? onError}) =>
+    _guardStatus(p, () => _run(context, (r) async => r.setStatus(p.id, PocketStatus.active), '${p.name} aktif lagi.', onError: onError));
 
 /// Archive auto-withdraw: confirm with per-wallet breakdown only when funded.
-Future<bool> _archivePocket(BuildContext context, WidgetRef ref, Pocket p, {void Function(ApiException)? onError}) =>
-    _guardStatus(p, () => _archivePocketInner(context, ref, p, onError: onError));
+Future<bool> _archivePocket(BuildContext context, Pocket p, {void Function(ApiException)? onError}) =>
+    _guardStatus(p, () => _archivePocketInner(context, p, onError: onError));
 
-Future<bool> _archivePocketInner(BuildContext context, WidgetRef ref, Pocket p, {void Function(ApiException)? onError}) async {
-  final hidden = ref.read(hideBalanceProvider);
+Future<bool> _archivePocketInner(BuildContext context, Pocket p, {void Function(ApiException)? onError}) async {
+  final hidden = ProviderScope.containerOf(context, listen: false).read(hideBalanceProvider);
   String rp(String v) => hidden ? maskedAmount : formatRupiah(v);
   if (toCents(p.allocated) > 0) {
     final kindLabel = p.isGoal ? 'goal' : 'kantong';
@@ -334,7 +393,6 @@ Future<bool> _archivePocketInner(BuildContext context, WidgetRef ref, Pocket p, 
   }
   return _run(
     context,
-    ref,
     (r) async => r.setStatus(p.id, PocketStatus.archived),
     p.isGoal ? 'Goal dipindahkan ke Arsip.' : 'Kantong dipindahkan ke Arsip.',
     onError: onError,
@@ -372,7 +430,7 @@ Future<void> _usePocket(BuildContext context, Pocket p) async {
   await openTransactionForm(context, presetPocketId: p.id, presetAccountId: accountId);
 }
 
-Future<void> _dispatch(BuildContext context, WidgetRef ref, _PocketAction action, Pocket p, PocketsSummary summary) async {
+Future<void> _dispatch(BuildContext context, _PocketAction action, Pocket p, PocketsSummary summary) async {
   switch (action) {
     case _PocketAction.topUp:
       await showAllocationSheet(context, p, summary);
@@ -383,43 +441,14 @@ Future<void> _dispatch(BuildContext context, WidgetRef ref, _PocketAction action
     case _PocketAction.edit:
       await showPocketSheet(context, editing: p, summary: summary);
     case _PocketAction.complete:
-      await _completeGoal(context, ref, p);
+      await _completeGoal(context, p);
     case _PocketAction.cashOut:
       await showCashOutSheet(context, p, summary);
     case _PocketAction.activate:
-      await _activatePocket(context, ref, p);
+      await _activatePocket(context, p);
     case _PocketAction.archive:
-      await _archivePocket(context, ref, p);
+      await _archivePocket(context, p);
   }
-}
-
-/// Menu •••: the same action list as the detail sheet, without header/history.
-Future<void> _showActionMenu(BuildContext context, WidgetRef ref, Pocket p, PocketsSummary summary) async {
-  final action = await showBmkgBottomSheet<_PocketAction>(
-    context,
-    builder: (ctx) => BmkgSheetBody(
-      title: p.name,
-      children: [
-        for (final a in _actionsFor(p))
-          BmkgListRow(
-            title: _actionLabel(a),
-            destructive: a == _PocketAction.archive,
-            leading: _ActionIcon(switch (a) {
-              _PocketAction.topUp => BmkgIcons.add,
-              _PocketAction.withdraw => BmkgIcons.arrowLeftDown,
-              _PocketAction.use => BmkgIcons.wallet,
-              _PocketAction.edit => BmkgIcons.pen,
-              _PocketAction.complete => BmkgIcons.checkCircle,
-              _PocketAction.cashOut => BmkgIcons.moneyBag,
-              _PocketAction.activate => BmkgIcons.refresh,
-              _PocketAction.archive => BmkgIcons.archive,
-            }, destructive: a == _PocketAction.archive),
-            onTap: () => Navigator.pop(ctx, a),
-          ),
-      ],
-    ),
-  );
-  if (action != null && context.mounted) await _dispatch(context, ref, action, p, summary);
 }
 
 class _ActionIcon extends StatelessWidget {
@@ -480,11 +509,19 @@ class _PocketChooser extends ConsumerWidget {
   }
 }
 
-/// Summary: 10dp segmented bar `Disisihkan | Aman Dipakai`. On deficit, a full red bar labeled
-/// `Melebihi saldo N%` with no green segment.
+/// Summary: 10dp segmented bar `Disisihkan | Aman Dipakai`, plus interactive breakdown between
+/// active `Kantong` (budget envelopes) and active `Goals` (target savings).
 class _SummaryCard extends ConsumerWidget {
-  const _SummaryCard({required this.summary});
+  const _SummaryCard({
+    required this.summary,
+    required this.pockets,
+    required this.activeTab,
+    required this.onSelectTab,
+  });
   final PocketsSummary summary;
+  final List<Pocket> pockets;
+  final PocketTab activeTab;
+  final ValueChanged<PocketTab> onSelectTab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -494,17 +531,14 @@ class _SummaryCard extends ConsumerWidget {
     final total = toCents(summary.totalBalance);
     final allocated = toCents(summary.allocated);
     final deficit = toCents(summary.freeBalance) < 0;
-    // Rounded like Figma (Rp 2,5 jt of Rp 4,85 jt = 52%).
     final percent = total <= 0 ? (allocated > 0 ? 100 : 0) : (allocated * 100 + total ~/ 2) ~/ total;
     final over = total <= 0 ? 100 : math.max(1, percent - 100);
-    final caption = switch ((deficit, hidden)) {
-      (true, true) => 'Dana yang disisihkan melebihi Total Saldo. Nominal disembunyikan.',
-      (true, false) => 'Total Saldo tinggal ${formatRupiah(summary.totalBalance)}. Kurangi dana yang disisihkan agar Aman Dipakai tidak minus.',
-      (false, true) => '$percent% dari Total Saldo sudah disisihkan. Nominal disembunyikan.',
-      (false, false) => '$percent% dari Total Saldo ${formatRupiah(summary.totalBalance)} sudah disisihkan. Saldo dompet tidak berpindah.',
-    };
-    // Figma: label with color dot + percentage, value 15/22 SemiBold.
+    final activePockets = pocketsFor(pockets, PocketTab.pocket, PocketSubTab.active);
+    final activeGoals = pocketsFor(pockets, PocketTab.goal, PocketSubTab.active);
+    final pocketCents = activePockets.fold<int>(0, (s, p) => s + toCents(p.allocated));
+    final goalCents = activeGoals.fold<int>(0, (s, p) => s + toCents(p.allocated));
     final shownPercent = percent.clamp(0, 100);
+
     Widget metric(String label, String? pct, String amount, {required Color dot, Color? color}) => Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -532,6 +566,61 @@ class _SummaryCard extends ConsumerWidget {
         ],
       ),
     );
+
+    Widget splitTile({
+      required PocketTab tab,
+      required String icon,
+      required String title,
+      required int count,
+      required int cents,
+    }) {
+      final selected = activeTab == tab;
+      return Expanded(
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onSelectTab(tab),
+          child: AnimatedContainer(
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 180),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? c.brandSoft : c.bgSubtle,
+              borderRadius: BorderRadius.circular(BmkgRadius.r12),
+              border: Border.all(color: selected ? c.brandPrimary.withValues(alpha: 0.35) : Colors.transparent),
+            ),
+            child: Row(
+              children: [
+                BmkgIcon(icon, role: BmkgIconRole.content, size: 18, color: selected ? c.brandPrimary : c.textSecondary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '$title ($count)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: BmkgText.caption(selected ? c.brandText : c.textSecondary).copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          hidden ? maskedAmount : formatRupiah(fromCents(cents)),
+                          style: BmkgText.caption(c.textPrimary, true).copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return BmkgCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -569,7 +658,7 @@ class _SummaryCard extends ConsumerWidget {
                               child: const SizedBox.expand(),
                             ),
                           ),
-                        if (shownPercent > 0 && shownPercent < 100) const SizedBox(width: 4), // Figma: 4dp gap with rounded ends on both sides
+                        if (shownPercent > 0 && shownPercent < 100) const SizedBox(width: 4),
                         if (shownPercent < 100)
                           Expanded(
                             flex: 100 - shownPercent,
@@ -582,10 +671,15 @@ class _SummaryCard extends ConsumerWidget {
                     ),
             ),
           ),
-          // Intentional Figma deviation (functional): keep the deficit label and explanatory caption.
           if (deficit) ...[const SizedBox(height: 6), Text('Melebihi saldo $over%', style: BmkgText.caption(c.expenseText, true))],
-          const SizedBox(height: 8),
-          Text(caption, style: BmkgText.caption(c.textSecondary).copyWith(fontWeight: FontWeight.w400)),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              splitTile(tab: PocketTab.pocket, icon: BmkgIcons.moneyBag, title: 'Pos Kantong', count: activePockets.length, cents: pocketCents),
+              const SizedBox(width: 8),
+              splitTile(tab: PocketTab.goal, icon: BmkgIcons.target, title: 'Tabungan Goal', count: activeGoals.length, cents: goalCents),
+            ],
+          ),
         ],
       ),
     );
@@ -600,7 +694,6 @@ class PocketTile extends ConsumerWidget {
     required this.pocket,
     this.hero = false,
     this.onTap,
-    this.onMenu,
     this.onTopUp,
     this.onWithdraw,
     this.onUse,
@@ -610,7 +703,6 @@ class PocketTile extends ConsumerWidget {
   final Pocket pocket;
   final bool hero;
   final VoidCallback? onTap;
-  final VoidCallback? onMenu;
   final VoidCallback? onTopUp;
   final VoidCallback? onWithdraw;
   final VoidCallback? onUse;
@@ -635,7 +727,6 @@ class PocketTile extends ConsumerWidget {
         statusBadgeTone: badge?.tone ?? BmkgBadgeTone.neutral,
         statusBadgeIcon: badge?.icon,
         onTap: onTap,
-        onMenu: onMenu,
         onTopUp: onTopUp,
         onWithdraw: onWithdraw,
         onUse: onUse,
@@ -648,7 +739,7 @@ class PocketTile extends ConsumerWidget {
         semanticLabel: '${p.name}, ${rp(p.allocated)}',
         child: Row(
           children: [
-            BmkgIconBadge(icon: BmkgIcons.moneyBag, fg: c.brandPrimary, bg: c.brandSoft),
+            BmkgIconBadge(icon: BmkgIcons.target, fg: c.brandPrimary, bg: c.brandSoft),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -676,7 +767,6 @@ class PocketTile extends ConsumerWidget {
             ),
             const SizedBox(width: 8),
             Text(rp(p.allocated), style: BmkgText.bodyStrong(c.textPrimary, true)),
-            if (onMenu != null) BmkgIconButton(icon: BmkgIcons.menuDots, semanticLabel: 'Menu ${p.name}', style: BmkgIconButtonStyle.ghost, onPressed: onMenu),
           ],
         ),
       );
@@ -694,7 +784,6 @@ class PocketTile extends ConsumerWidget {
       isPriority: p.isPriority,
       compact: !hero,
       onTap: onTap,
-      onMenu: onMenu,
       accountBadgeText: accountBadge,
       statusBadgeText: badge?.text,
       statusBadgeTone: badge?.tone ?? BmkgBadgeTone.neutral,
@@ -746,19 +835,12 @@ class _Skeleton extends StatelessWidget {
 
 /// Tapping the card opens detail: header, stored-in wallets, action matrix, allocation history.
 Future<void> showPocketDetailSheet(BuildContext context, Pocket pocket, PocketsSummary summary) async {
-  // The detail sheet needs a WidgetRef for dispatch; capture it from a Consumer wrapper.
-  WidgetRef? captured;
   final action = await showBmkgBottomSheet<_PocketAction>(
     context,
-    builder: (_) => Consumer(
-      builder: (ctx, ref, _) {
-        captured = ref;
-        return _PocketDetail(pocket: pocket);
-      },
-    ),
+    builder: (_) => _PocketDetail(pocket: pocket),
   );
-  if (action != null && context.mounted && captured != null) {
-    await _dispatch(context, captured!, action, pocket, summary);
+  if (action != null && context.mounted) {
+    await _dispatch(context, action, pocket, summary);
   }
 }
 
@@ -788,7 +870,7 @@ class _PocketDetail extends ConsumerWidget {
             if (isGoal)
               BmkgProgressRing(progress: p.percent / 100, size: 78, strokeWidth: 7)
             else
-              BmkgIconBadge(icon: BmkgIcons.moneyBag, fg: c.brandPrimary, bg: c.brandSoft, size: 56),
+              BmkgIconBadge(icon: p.isGoal ? BmkgIcons.target : BmkgIcons.moneyBag, fg: c.brandPrimary, bg: c.brandSoft, size: 56),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -1961,8 +2043,8 @@ class _PocketFormState extends ConsumerState<_PocketForm> {
 
     try {
       final ok = status == PocketStatus.archived
-          ? await _archivePocket(context, ref, old, onError: onError)
-          : await _activatePocket(context, ref, old, onError: onError);
+          ? await _archivePocket(context, old, onError: onError)
+          : await _activatePocket(context, old, onError: onError);
       if (ok && mounted) Navigator.pop(context);
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -2008,7 +2090,7 @@ class _PocketFormState extends ConsumerState<_PocketForm> {
               decoration: BoxDecoration(color: c.bgSubtle, borderRadius: BorderRadius.circular(BmkgRadius.r12)),
               child: Row(
                 children: [
-                  BmkgIconBadge(icon: BmkgIcons.moneyBag, fg: c.brandPrimary, bg: c.brandSoft, size: 36),
+                  BmkgIconBadge(icon: _isGoal ? BmkgIcons.target : BmkgIcons.moneyBag, fg: c.brandPrimary, bg: c.brandSoft, size: 36),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(

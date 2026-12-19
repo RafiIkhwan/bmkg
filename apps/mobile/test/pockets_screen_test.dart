@@ -164,9 +164,11 @@ void main() {
     expect(find.text('Aktif'), findsOneWidget);
     expect(find.text('Arsip'), findsOneWidget);
     expect(find.byType(BmkgPocketCard), findsOneWidget);
+    expect(find.text('Pos Kantong (1)'), findsOneWidget);
+    expect(find.text('Tabungan Goal (2)'), findsOneWidget);
     expect(find.text('Uang Makan Bulanan'), findsOneWidget);
     expect(find.text('Saldo Kantong'), findsOneWidget);
-    expect(find.text('Rp 800.000'), findsOneWidget);
+    expect(find.descendant(of: find.byType(BmkgPocketCard), matching: find.text('Rp 800.000')), findsOneWidget);
     expect(find.text('BCA'), findsOneWidget); // wallet badge
     expect(find.text('Isi Saldo'), findsOneWidget);
     expect(find.text('Tarik'), findsOneWidget);
@@ -481,10 +483,11 @@ void main() {
     expect(find.text('+Rp 300.000'), findsOneWidget);
   });
 
-  testWidgets('menu ••• menawarkan aksi yang sama', (tester) async {
+  testWidgets('kartu tanpa ikon titik tiga: tap kartu membuka detail dengan daftar aksi lengkap', (tester) async {
     await pump(tester, () => pocketsData());
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Menu Uang Makan Bulanan'));
+    expect(find.bySemanticsLabel('Menu Uang Makan Bulanan'), findsNothing);
+    await tester.tap(find.text('Uang Makan Bulanan'));
     await tester.pumpAndSettle();
     for (final label in ['Isi', 'Tarik', 'Pakai', 'Ubah', 'Arsipkan']) {
       expect(inSheet(label), findsOneWidget, reason: label);
@@ -583,7 +586,7 @@ void main() {
   testWidgets('arsip berisi: konfirmasi rincian per dompet, tombol tidak disabled, toast persis', (tester) async {
     await pump(tester, () => pocketsData());
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Menu Uang Makan Bulanan'));
+    await tester.tap(find.text('Uang Makan Bulanan'));
     await tester.pumpAndSettle();
     await tapSheet(tester, 'Arsipkan');
     expect(find.text('Arsipkan Uang Makan Bulanan?'), findsOneWidget);
@@ -601,7 +604,7 @@ void main() {
     final kosong = Pocket.fromJson(pocketJson(5, 'Dana Kosong', kind: 'pocket'));
     await pump(tester, () => pocketsData(pockets: [kosong], allocated: '0.00'));
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel('Menu Dana Kosong'));
+    await tester.tap(find.text('Dana Kosong'));
     await tester.pumpAndSettle();
     await tapAction(tester, inSheet('Arsipkan'));
     expect(find.text('Arsipkan Dana Kosong?'), findsNothing);
@@ -1031,7 +1034,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Goals'));
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('Menu Pensiun'));
+      await tester.tap(find.text('Pensiun'));
       await tester.pumpAndSettle();
       await tapSheet(tester, 'Ubah');
       expect(find.text('31 Jan 2080'), findsOneWidget);
@@ -1051,7 +1054,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Goals'));
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('Menu Warisan'));
+      await tester.tap(find.text('Warisan'));
       await tester.pumpAndSettle();
       await tapSheet(tester, 'Ubah');
       expect(find.text('15 Jun 1995'), findsOneWidget);
@@ -1115,7 +1118,7 @@ void main() {
     testWidgets('C2: double-tap konfirmasi Arsip hanya satu sheet/request', (tester) async {
       await pump(tester, () => pocketsData());
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('Menu Uang Makan Bulanan'));
+      await tester.tap(find.text('Uang Makan Bulanan'));
       await tester.pumpAndSettle();
       await tapSheet(tester, 'Arsipkan');
       expect(find.text('Arsipkan Uang Makan Bulanan?'), findsOneWidget);
@@ -1138,7 +1141,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Arsip'));
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('Menu Dana Lama'));
+      await tester.tap(find.text('Dana Lama'));
       await tester.pumpAndSettle();
       await tapSheet(tester, 'Ubah');
       expect(find.text('Ubah Kantong'), findsOneWidget);

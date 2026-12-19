@@ -83,6 +83,8 @@ abstract final class BmkgIcons {
   static const letter = SolarIcons.letter;
   static const letterOpened = SolarIcons.letterOpened;
   static const send = SolarIcons.sendSquare;
+  static const fileDownload = SolarIcons.fileDownload;
+  static const target = SolarIcons.target;
   static const userPlus = SolarIcons.userPlus;
   static const users = SolarIcons.usersGroupTwoRounded;
   static const user = SolarIcons.user;
@@ -130,7 +132,15 @@ abstract final class BmkgIcons {
 
 /// The sole way to render icons in the app. Defaults to `chrome` (linear stroke 1.85).
 class BmkgIcon extends StatelessWidget {
-  const BmkgIcon(this.name, {super.key, this.role = BmkgIconRole.chrome, this.size = 24, this.color, this.semanticLabel});
+  const BmkgIcon(
+    this.name, {
+    super.key,
+    this.role = BmkgIconRole.chrome,
+    this.size = 24,
+    this.color,
+    this.semanticLabel,
+    this.originalStroke = false,
+  });
 
   final String name;
   final BmkgIconRole role;
@@ -138,10 +148,13 @@ class BmkgIcon extends StatelessWidget {
   final Color? color;
   final String? semanticLabel;
 
+  /// When true on [BmkgIconRole.chrome], uses the original Solar linear stroke (1.5) instead of 1.85.
+  final bool originalStroke;
+
   @override
   Widget build(BuildContext context) {
     final resolved = color ?? IconTheme.of(context).color ?? DefaultTextStyle.of(context).style.color;
-    if (role != BmkgIconRole.chrome) {
+    if (role != BmkgIconRole.chrome || originalStroke) {
       return SolarIcon(name, style: role.style, size: size, color: resolved, semanticLabel: semanticLabel);
     }
     return _LinearIcon(name: name, size: size, color: resolved, semanticLabel: semanticLabel);
@@ -283,15 +296,14 @@ Future<void> precacheNavigationIcons() async {
     await Future.wait<void>([
       for (final name in [BmkgIcons.home, BmkgIcons.pieChart, BmkgIcons.moneyBag, BmkgIcons.settings])
         SvgAssetLoader(SolarIcon.assetPath(name, SolarIconStyle.bold), packageName: SolarIcon.assetPackage).loadBytes(null),
+      for (final name in [BmkgIcons.home, BmkgIcons.pieChart, BmkgIcons.moneyBag, BmkgIcons.settings, BmkgIcons.add])
+        SvgAssetLoader(SolarIcon.assetPath(name, SolarIconStyle.linear), packageName: SolarIcon.assetPackage).loadBytes(null),
       for (final name in [
-        BmkgIcons.home,
-        BmkgIcons.pieChart,
-        BmkgIcons.moneyBag,
-        BmkgIcons.settings,
         BmkgIcons.addCircle,
         BmkgIcons.scanner,
         BmkgIcons.wallet,
         BmkgIcons.inbox,
+        BmkgIcons.fileDownload,
       ])
         _loadLinear(name).then((_) {}),
     ]).timeout(const Duration(seconds: 2));

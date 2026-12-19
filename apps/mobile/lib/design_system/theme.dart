@@ -73,10 +73,18 @@ ThemeData buildBmkgTheme(Brightness brightness) {
     outline: c.borderControl,
     outlineVariant: c.borderSubtle,
   );
-  final base = ThemeData(useMaterial3: true, colorScheme: scheme, brightness: brightness, scaffoldBackgroundColor: c.bgCanvas);
+  final base = ThemeData(
+    useMaterial3: true,
+    visualDensity: VisualDensity.standard,
+    colorScheme: scheme,
+    brightness: brightness,
+    scaffoldBackgroundColor: c.bgCanvas,
+  );
   final text = GoogleFonts.plusJakartaSansTextTheme(base.textTheme).apply(bodyColor: c.textPrimary, displayColor: c.textPrimary);
   final controlShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(BmkgRadius.r12));
   final buttonText = BmkgText.bodyStrong();
+  WidgetStateProperty<Color?> pressOnlyOverlay(Color color) =>
+      WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.pressed) ? color : Colors.transparent);
   OutlineInputBorder border(Color color, [double width = 1]) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(BmkgRadius.r12),
     borderSide: BorderSide(color: color, width: width),
@@ -87,6 +95,8 @@ ThemeData buildBmkgTheme(Brightness brightness) {
     extensions: [c],
     textTheme: text,
     dividerColor: c.borderSubtle,
+    hoverColor: Colors.transparent,
+    focusColor: Colors.transparent,
     appBarTheme: AppBarTheme(
       backgroundColor: c.bgCanvas,
       foregroundColor: c.textPrimary,
@@ -95,9 +105,10 @@ ThemeData buildBmkgTheme(Brightness brightness) {
       systemOverlayStyle: bmkgOverlayStyle(brightness),
       titleTextStyle: BmkgText.headingScreen(c.textPrimary),
     ),
-    // Unmigrated Material buttons still use v2.1 colors: primary = brand/cta.
+    // Unmigrated Material buttons still use v2.1 colors: primary = brand/cta; hover disabled.
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
+        visualDensity: VisualDensity.standard,
         minimumSize: const Size.fromHeight(BmkgSpace.tap),
         shape: controlShape,
         textStyle: buttonText,
@@ -105,19 +116,25 @@ ThemeData buildBmkgTheme(Brightness brightness) {
         foregroundColor: c.textOnCta,
         disabledBackgroundColor: c.brandCta.withValues(alpha: 0.4),
         disabledForegroundColor: c.textOnCta,
-      ),
+      ).copyWith(overlayColor: pressOnlyOverlay(c.brandCtaPressed.withValues(alpha: 0.14))),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
+        visualDensity: VisualDensity.standard,
         minimumSize: const Size.fromHeight(BmkgSpace.tap),
         shape: controlShape,
         textStyle: buttonText,
         foregroundColor: c.brandText,
         side: BorderSide(color: c.brandPrimary),
-      ),
+      ).copyWith(overlayColor: pressOnlyOverlay(c.brandAlpha16)),
     ),
     textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(minimumSize: const Size(BmkgSpace.tap, BmkgSpace.tap), foregroundColor: c.brandText, textStyle: buttonText),
+      style: TextButton.styleFrom(
+        visualDensity: VisualDensity.standard,
+        minimumSize: const Size(BmkgSpace.tap, BmkgSpace.tap),
+        foregroundColor: c.brandText,
+        textStyle: buttonText,
+      ).copyWith(overlayColor: pressOnlyOverlay(c.brandAlpha16)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,

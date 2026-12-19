@@ -1014,7 +1014,7 @@ void main() {
       expect(tiny, greaterThanOrEqualTo(tester.getSize(stub).height));
     });
 
-    testWidgets('BmkgPocketCard: label persis, hanya aksi ber-callback yang tampil', (tester) async {
+    testWidgets('BmkgPocketCard: label persis, tanpa titik tiga, hanya aksi ber-callback yang tampil', (tester) async {
       var used = 0;
       await tester.pumpWidget(
         host(
@@ -1022,7 +1022,6 @@ void main() {
             name: 'Dana Makan & Kos',
             amountText: 'Rp 1.250.000',
             accountBadgeText: pocketAccountBadgeText(const ['BCA', 'GoPay']),
-            onMenu: () {},
             onTopUp: () {},
             onUse: () => used++,
           ),
@@ -1033,7 +1032,7 @@ void main() {
       expect(find.text('BCA · GoPay'), findsOneWidget);
       expect(find.text('Isi Saldo'), findsOneWidget);
       expect(find.text('Tarik'), findsNothing); // null callback = not rendered
-      expect(find.bySemanticsLabel('Menu Dana Makan & Kos'), findsOneWidget);
+      expect(find.bySemanticsLabel('Menu Dana Makan & Kos'), findsNothing);
       await tester.tap(find.text('Pakai'));
       expect(used, 1);
     });

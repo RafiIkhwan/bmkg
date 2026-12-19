@@ -11,7 +11,8 @@
     "db:generate": "drizzle-kit generate",
     "invite:create": "node --env-file-if-exists=.env scripts/create-invite.ts",
     "invite:send": "node --env-file-if-exists=.env scripts/send-invite.ts",
-    "admin:promote": "node --env-file-if-exists=.env scripts/promote-admin.ts"
+    "admin:promote": "node --env-file-if-exists=.env scripts/promote-admin.ts",
+    "seed:dummy": "node --env-file-if-exists=.env scripts/seed-admin-dummy.ts"
   },
   "type": "module",
   "dependencies": {

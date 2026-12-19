@@ -105,7 +105,12 @@ ThemeData buildBmkgTheme(Brightness brightness) {
       systemOverlayStyle: bmkgOverlayStyle(brightness),
       titleTextStyle: BmkgText.headingScreen(c.textPrimary),
     ),
-    // Unmigrated Material buttons still use v2.1 colors: primary = brand/cta; hover disabled.
+    // Material controls also provide their own hover and focus overlays.
+    iconButtonTheme: IconButtonThemeData(style: ButtonStyle(overlayColor: pressOnlyOverlay(c.brandAlpha16))),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ButtonStyle(overlayColor: pressOnlyOverlay(c.brandAlpha16), elevation: const WidgetStatePropertyAll(0)),
+    ),
+    checkboxTheme: CheckboxThemeData(overlayColor: pressOnlyOverlay(c.brandAlpha16)),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         visualDensity: VisualDensity.standard,
@@ -114,6 +119,7 @@ ThemeData buildBmkgTheme(Brightness brightness) {
         textStyle: buttonText,
         backgroundColor: c.brandCta,
         foregroundColor: c.textOnCta,
+        elevation: 0,
         disabledBackgroundColor: c.brandCta.withValues(alpha: 0.4),
         disabledForegroundColor: c.textOnCta,
       ).copyWith(overlayColor: pressOnlyOverlay(c.brandCtaPressed.withValues(alpha: 0.14))),
@@ -161,6 +167,7 @@ ThemeData buildBmkgTheme(Brightness brightness) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(BmkgRadius.r24)),
     ),
     switchTheme: SwitchThemeData(
+      overlayColor: pressOnlyOverlay(c.brandAlpha16),
       // Empty icon keeps the OFF thumb at 24 (Figma BmkgSwitch) instead of M3's default 16.
       thumbIcon: const WidgetStatePropertyAll(Icon(null)),
       thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.textOnBrand : c.borderControl),

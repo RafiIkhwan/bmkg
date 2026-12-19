@@ -1,7 +1,27 @@
 import '../../core/money.dart';
+import '../../core/auto_category.dart';
+import '../accounts/accounts_repository.dart';
 import 'pockets_repository.dart';
 
 /// Pure pocket helpers: no widget/Riverpod, all money in integer cents.
+
+/// Match a pocket's category name/key first, then the normal transaction hints.
+Category? categoryForPocket(String name, Iterable<Category> categories) {
+  String normalized(String value) => value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
+  final words = ' ${normalized(name)} ';
+  final available = categories.where((c) => c.type == CategoryType.expense && !c.isArchived && c.icon != 'admin').toList();
+  final named = available.where((c) {
+    final label = normalized(c.name);
+    final key = normalized(c.icon);
+    return (label.isNotEmpty && words.contains(' $label ')) || (key.isNotEmpty && words.contains(' $key '));
+  }).firstOrNull;
+  if (named != null) return named;
+  if (words.contains(' transport ')) {
+    final transport = available.where((c) => c.icon == 'transportasi').firstOrNull;
+    if (transport != null) return transport;
+  }
+  return autoCategoryFor(CategoryType.expense, name, available);
+}
 
 /// Sequential auto-split: fill each cap in order until [totalCents] runs out.
 List<int> splitAllocation(int totalCents, List<int> capsCents) {
@@ -50,7 +70,7 @@ int? requiredMonthlyCents({required int remainingCents, int monthlyTargetCents =
 }
 
 /// Estimate copy, 3 conditions. Null = show nothing.
-String? estimateText(GoalEstimate? estimate) {
+String? estimateText(GoalEstimate? estimate, {bool valueOnly = false}) {
   final e = estimate;
   if (e == null) return null;
   return switch (e.status) {
@@ -58,9 +78,8 @@ String? estimateText(GoalEstimate? estimate) {
     EstimateStatus.noData => null,
     EstimateStatus.insufficient => 'Target per Bulan terlalu kecil untuk memperkirakan tanggal tercapai. Naikkan Target per Bulan.',
     EstimateStatus.estimated => switch (e.basis) {
-      'monthlyTarget' => e.reachMonth == null ? null : 'Estimasi tercapai ${formatMonth(e.reachMonth!)}',
-      'targetDate' => (e.months ?? 0) <= 0 ? 'Target tercapai bulan ini' : 'Target tercapai ${e.months} bulan lagi',
-      _ => e.reachMonth == null ? null : 'Estimasi tercapai ${formatMonth(e.reachMonth!)}',
+      'targetDate' => '${valueOnly ? '' : 'Target tercapai '}${(e.months ?? 0) <= 0 ? 'bulan ini' : '${e.months} bulan lagi'}',
+      _ => e.reachMonth == null ? null : '${valueOnly ? '' : 'Estimasi tercapai '}${formatMonth(e.reachMonth!)}',
     },
   };
 }

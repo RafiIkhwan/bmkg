@@ -693,6 +693,7 @@ class PocketTile extends ConsumerWidget {
     super.key,
     required this.pocket,
     this.hero = false,
+    this.minimal = false,
     this.onTap,
     this.onTopUp,
     this.onWithdraw,
@@ -702,6 +703,7 @@ class PocketTile extends ConsumerWidget {
   });
   final Pocket pocket;
   final bool hero;
+  final bool minimal;
   final VoidCallback? onTap;
   final VoidCallback? onTopUp;
   final VoidCallback? onWithdraw;
@@ -711,7 +713,6 @@ class PocketTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.bmkg;
     final p = pocket;
     final hidden = ref.watch(hideBalanceProvider);
     String rp(String v) => hidden ? maskedAmount : formatRupiah(v);
@@ -719,9 +720,12 @@ class PocketTile extends ConsumerWidget {
     final accountBadge = pocketAccountBadgeText(p.ownAccounts.map((a) => a.accountName).toList());
 
     if (!p.isGoal) {
+      final category = categoryForPocket(p.name, ref.watch(categoriesProvider).value ?? const []);
       return BmkgPocketCard(
         name: p.name,
         amountText: rp(p.allocated),
+        categoryIcon: category?.icon,
+        categoryName: category?.name,
         accountBadgeText: accountBadge,
         statusBadgeText: badge?.text,
         statusBadgeTone: badge?.tone ?? BmkgBadgeTone.neutral,
@@ -734,41 +738,17 @@ class PocketTile extends ConsumerWidget {
     }
 
     if (p.target == null) {
-      return BmkgCard(
+      return BmkgGoalCard(
+        name: p.name,
+        progress: 0,
+        amountText: rp(p.allocated),
+        isPriority: p.isPriority,
+        compact: true,
         onTap: onTap,
-        semanticLabel: '${p.name}, ${rp(p.allocated)}',
-        child: Row(
-          children: [
-            BmkgIconBadge(icon: BmkgIcons.target, fg: c.brandPrimary, bg: c.brandSoft),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(p.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BmkgText.bodyStrong(c.textPrimary)),
-                      ),
-                      if (badge != null) ...[
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: BmkgBadge(badge.text, tone: badge.tone, icon: badge.icon),
-                        ),
-                      ],
-                      if (p.isPriority) ...[const SizedBox(width: 8), const BmkgBadge('Prioritas', tone: BmkgBadgeTone.brand, icon: BmkgIcons.star)],
-                      if (accountBadge != null) ...[const SizedBox(width: 8), Flexible(child: BmkgBadge(accountBadge))],
-                    ],
-                  ),
-                  Text('Goal · tanpa target nominal', style: BmkgText.caption(c.textSecondary).copyWith(fontWeight: FontWeight.w400)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(rp(p.allocated), style: BmkgText.bodyStrong(c.textPrimary, true)),
-          ],
-        ),
+        accountBadgeText: minimal ? null : accountBadge,
+        statusBadgeText: badge?.text,
+        statusBadgeTone: badge?.tone ?? BmkgBadgeTone.neutral,
+        statusBadgeIcon: badge?.icon,
       );
     }
 
@@ -778,13 +758,13 @@ class PocketTile extends ConsumerWidget {
       progress: p.percent / 100,
       amountText: rp(p.allocated),
       targetText: rp(p.target!),
-      estimateText: hero ? null : estimate,
+      estimateText: minimal || hero ? null : estimate,
       insightText: hero ? estimate : null,
       insightTone: p.estimate?.status == EstimateStatus.insufficient ? BmkgInsightTone.warning : BmkgInsightTone.onTrack,
       isPriority: p.isPriority,
-      compact: !hero,
+      compact: minimal || !hero,
       onTap: onTap,
-      accountBadgeText: accountBadge,
+      accountBadgeText: minimal ? null : accountBadge,
       statusBadgeText: badge?.text,
       statusBadgeTone: badge?.tone ?? BmkgBadgeTone.neutral,
       statusBadgeIcon: badge?.icon,
@@ -844,6 +824,38 @@ Future<void> showPocketDetailSheet(BuildContext context, Pocket pocket, PocketsS
   }
 }
 
+class _GoalInfoRow extends StatelessWidget {
+  const _GoalInfoRow(this.icon, this.label, this.value, {this.warning = false});
+
+  final String icon;
+  final String label;
+  final String value;
+  final bool warning;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.bmkg;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        BmkgIcon(icon, size: 18, color: c.brandText),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              Text(label, style: BmkgText.body(c.textSecondary)),
+              Text(value, style: BmkgText.bodyStrong(warning ? c.warningText : c.textPrimary, true)),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _PocketDetail extends ConsumerWidget {
   const _PocketDetail({required this.pocket});
   final Pocket pocket;
@@ -855,11 +867,13 @@ class _PocketDetail extends ConsumerWidget {
     final hidden = ref.watch(hideBalanceProvider);
     String rp(String v) => hidden ? maskedAmount : formatRupiah(v);
     final history = ref.watch(pocketAllocationsProvider(p.id));
-    final estimate = estimateText(p.estimate);
+    final estimate = estimateText(p.estimate, valueOnly: true);
     final isGoal = p.isGoal && p.target != null;
+    final category = p.isGoal ? null : categoryForPocket(p.name, ref.watch(categoriesProvider).value ?? const []);
     final badge = _statusBadge(p);
     final actions = _actionsFor(p);
     final primary = actions.where((a) => a == _PocketAction.topUp || a == _PocketAction.withdraw || a == _PocketAction.use).toList();
+    VoidCallback? handler(_PocketAction action) => primary.contains(action) ? () => Navigator.pop(context, action) : null;
     final secondary = actions.where((a) => !primary.contains(a)).toList();
     return BmkgSheetBody(
       title: p.name,
@@ -867,11 +881,11 @@ class _PocketDetail extends ConsumerWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            if (isGoal)
-              BmkgProgressRing(progress: p.percent / 100, size: 78, strokeWidth: 7)
+            if (category != null)
+              BmkgIconBadge.category(context, category.icon, size: 48)
             else
-              BmkgIconBadge(icon: p.isGoal ? BmkgIcons.target : BmkgIcons.moneyBag, fg: c.brandPrimary, bg: c.brandSoft, size: 56),
-            const SizedBox(width: 16),
+              BmkgIconBadge(icon: p.isGoal ? BmkgIcons.goal : BmkgIcons.moneyBag, fg: c.brandPrimary, bg: c.brandSoft, size: 48),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -880,13 +894,13 @@ class _PocketDetail extends ConsumerWidget {
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: Text(rp(p.allocated), style: BmkgText.amountDisplay(c.textPrimary)),
+                    child: Text(rp(p.allocated), style: BmkgText.headingScreen(c.textPrimary)),
                   ),
                   const SizedBox(height: 2),
                   if (isGoal) ...[
                     Text('dari target ${rp(p.target!)}', style: BmkgText.caption(c.textSecondary, true)),
                   ] else
-                    Text(p.isGoal ? 'Goal · tanpa target nominal' : 'Kantong Biasa · tanpa target', style: BmkgText.caption(c.textSecondary)),
+                    Text(p.isGoal ? 'Goal · tanpa target nominal' : 'Saldo Kantong · ${category?.name ?? 'Lainnya'}', style: BmkgText.body(c.textSecondary)),
                   if (badge != null || p.isPriority)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
@@ -899,30 +913,46 @@ class _PocketDetail extends ConsumerWidget {
                         ],
                       ),
                     ),
-                  if (estimate != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(estimate, style: BmkgText.caption(p.estimate?.status == EstimateStatus.insufficient ? c.warningText : c.brandText)),
-                    ),
-                  if (p.isGoal && p.monthlyTarget != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text('Target per Bulan ${hidden ? maskedAmount : formatRupiah(p.monthlyTarget!)}', style: BmkgText.caption(c.textSecondary, true)),
-                    ),
-                  if (p.isGoal && p.targetDate != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(
-                        'Tanggal target ${p.targetDate!.day} ${monthsShort[p.targetDate!.month - 1]} ${p.targetDate!.year}',
-                        style: BmkgText.caption(c.textSecondary),
-                      ),
-                    ),
                 ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 16),
+        if (isGoal) ...[
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(child: BmkgGoalProgressBar(progress: p.percent / 100)),
+              const SizedBox(width: 12),
+              Text('${p.percent}% terkumpul', style: BmkgText.bodyStrong(c.brandText, true)),
+            ],
+          ),
+        ],
+        if (primary.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          BmkgPocketActions(
+            onTopUp: handler(_PocketAction.topUp),
+            onWithdraw: handler(_PocketAction.withdraw),
+            onUse: handler(_PocketAction.use),
+          ),
+        ],
+        if (p.isGoal && (p.monthlyTarget != null || p.targetDate != null || estimate != null)) ...[
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: c.bgCanvas, borderRadius: BorderRadius.circular(BmkgRadius.r16)),
+            child: Column(
+              spacing: 12,
+              children: [
+                if (p.monthlyTarget != null) _GoalInfoRow(BmkgIcons.target, 'Target per bulan', rp(p.monthlyTarget!)),
+                if (p.targetDate != null) _GoalInfoRow(BmkgIcons.calendar, 'Tanggal target', formatDate(p.targetDate!)),
+                if (estimate != null)
+                  _GoalInfoRow(BmkgIcons.clock, 'Estimasi tercapai', estimate, warning: p.estimate?.status == EstimateStatus.insufficient),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 20),
         Text('Tersimpan di', style: BmkgText.bodyStrong(c.textPrimary)),
         const SizedBox(height: 4),
         if (p.accounts.isEmpty)
@@ -935,7 +965,9 @@ class _PocketDetail extends ConsumerWidget {
               trailing: Text(rp(a.allocatedAmount), style: BmkgText.bodyStrong(c.textPrimary, true)),
               chevron: false,
             ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        Divider(height: 1, color: c.borderSubtle),
+        const SizedBox(height: 12),
         if (p.isLocked)
           const BmkgCallout(
             tone: BmkgTone.info,
@@ -943,21 +975,6 @@ class _PocketDetail extends ConsumerWidget {
             message: 'Goal ini sudah dicairkan dan terkunci. Riwayatnya tetap bisa dilihat, tetapi tidak bisa diubah lagi.',
           )
         else ...[
-          if (primary.isNotEmpty)
-            Row(
-              children: [
-                for (var i = 0; i < primary.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  Expanded(
-                    child: BmkgButton(
-                      label: _actionLabel(primary[i]),
-                      variant: primary[i] == _PocketAction.topUp ? BmkgButtonVariant.primary : BmkgButtonVariant.secondary,
-                      onPressed: () => Navigator.pop(context, primary[i]),
-                    ),
-                  ),
-                ],
-              ],
-            ),
           for (final a in secondary)
             BmkgListRow(
               title: _actionLabel(a),
@@ -1111,44 +1128,91 @@ Widget _modeChips(_PickerState state, VoidCallback onChanged) => BmkgSegmentCont
   },
 );
 
-Widget _walletCheckRow(
-  BuildContext context, {
-  required String name,
-  required String subtitle,
-  required bool selected,
-  required bool enabled,
-  required ValueChanged<bool> onToggle,
-}) {
-  final c = context.bmkg;
-  return Semantics(
-    checked: selected,
-    enabled: enabled,
-    label: '$name, $subtitle',
-    excludeSemantics: true,
-    onTap: enabled ? () => onToggle(!selected) : null,
-    child: InkWell(
-      onTap: enabled ? () => onToggle(!selected) : null,
-      borderRadius: BorderRadius.circular(BmkgRadius.r12),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Row(
-          children: [
-            Checkbox(value: selected, onChanged: enabled ? (v) => onToggle(v ?? false) : null),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BmkgText.bodyStrong(enabled ? c.textPrimary : c.textMuted)),
-                  Text(subtitle, style: BmkgText.caption(c.textSecondary, true).copyWith(fontWeight: FontWeight.w400)),
-                ],
+/// The same wallet header and amount field are used for picking and editing allocations.
+class _AllocationWallet extends StatelessWidget {
+  const _AllocationWallet({
+    required this.name,
+    required this.subtitle,
+    required this.enabled,
+    this.icon = BmkgIcons.wallet,
+    this.selected = false,
+    this.onToggle,
+    this.field,
+  });
+
+  final String name;
+  final String subtitle;
+  final String icon;
+  final bool enabled;
+  final bool selected;
+  final ValueChanged<bool>? onToggle;
+  final Widget? field;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.bmkg;
+    final toggle = enabled ? onToggle : null;
+    final header = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        children: [
+          BmkgIconBadge(icon: icon, fg: enabled ? c.brandPrimary : c.textMuted, bg: enabled ? c.brandSoft : c.bgSubtle, size: 36),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: BmkgText.bodyStrong(enabled ? c.textPrimary : c.textMuted)),
+                const SizedBox(height: 2),
+                Text(subtitle, style: BmkgText.caption(c.textSecondary, true)),
+              ],
+            ),
+          ),
+          if (onToggle != null)
+            Checkbox(
+              value: selected,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+              side: BorderSide(color: c.borderControl, width: 1.5),
+              activeColor: c.brandPrimary,
+              onChanged: toggle == null ? null : (value) => toggle(value ?? false),
+            ),
+        ],
+      ),
+    );
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: selected ? c.brandSoft.withValues(alpha: 0.45) : c.bgSurface,
+        border: Border.all(color: selected ? c.brandPrimary : c.borderSubtle),
+        borderRadius: BorderRadius.circular(BmkgRadius.r16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (onToggle == null)
+            header
+          else
+            Semantics(
+              checked: selected,
+              enabled: enabled,
+              label: '$name, $subtitle',
+              excludeSemantics: true,
+              onTap: toggle == null ? null : () => toggle(!selected),
+              child: InkWell(
+                onTap: toggle == null ? null : () => toggle(!selected),
+                borderRadius: BorderRadius.circular(BmkgRadius.r16),
+                child: header,
               ),
             ),
-          ],
-        ),
+          if (field != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: field,
+            ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Source wallet picker for create/top-up. Parent watches accountsProvider too for save gating.
@@ -1214,8 +1278,8 @@ Widget _walletPickerSection({
           const SizedBox(height: 8),
         ],
         for (final a in archivedSelected) ...[
-          _walletCheckRow(
-            context,
+          _AllocationWallet(
+            icon: BmkgIcons.accountType(a.type.name),
             name: a.name,
             subtitle: 'Diarsipkan · tidak ikut disimpan, batalkan pilihannya',
             selected: true,
@@ -1230,42 +1294,34 @@ Widget _walletPickerSection({
           Builder(
             builder: (_) {
               final free = toCents(a.unallocatedAmount);
-              final selectedNow = state.selected.contains(a.id);
-              // Sweep C7-i: a selected wallet whose free balance fell to <= 0 can always be deselected.
-              final enabled = free > 0 || selectedNow;
+              // A wallet with a depleted balance can still be deselected.
               final selected = state.selected.contains(a.id);
+              final enabled = free > 0 || selected;
               final typed = state.typedCents(a.id);
               final error = !state.auto && selected
                   ? (typed > free
                         ? 'Melebihi saldo bebas ${a.name} (maks. ${rpCents(math.max(0, free))}).'
                         : (submitted && typed <= 0 ? 'Isi nominal untuk ${a.name} atau batalkan pilihannya.' : null))
                   : null;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _walletCheckRow(
-                    context,
-                    name: a.name,
-                    subtitle: 'Saldo bebas ${free <= 0 && !hidden ? formatRupiah(a.unallocatedAmount) : rp(a.unallocatedAmount)}',
-                    selected: selected,
-                    enabled: enabled,
-                    onToggle: (v) {
-                      v ? state.selected.add(a.id) : state.selected.remove(a.id);
-                      onChanged();
-                    },
-                  ),
-                  if (selected && !state.auto)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 48, bottom: 8),
-                      child: BmkgAmountField(
+              return _AllocationWallet(
+                icon: BmkgIcons.accountType(a.type.name),
+                name: a.name,
+                subtitle: 'Saldo bebas ${rp(a.unallocatedAmount)}',
+                selected: selected,
+                enabled: enabled,
+                onToggle: (v) {
+                  v ? state.selected.add(a.id) : state.selected.remove(a.id);
+                  onChanged();
+                },
+                field: selected && !state.auto
+                    ? BmkgAmountField(
                         key: ValueKey('picker-amount-${a.id}'),
                         controller: state.controllerFor(a.id),
-                        label: 'Nominal dari ${a.name}',
+                        label: 'Nominal disisihkan',
                         errorText: error,
                         onChanged: (_) => onChanged(),
-                      ),
-                    ),
-                ],
+                      )
+                    : null,
               );
             },
           ),
@@ -1315,8 +1371,7 @@ Widget _withdrawSection({
       ],
       for (final a in pocket.accounts) ...[
         if (a.accountId <= 0)
-          _walletCheckRow(
-            context,
+          _AllocationWallet(
             name: a.accountName,
             subtitle: 'Tidak tersedia · ${rp(a.allocatedAmount)}',
             selected: false,
@@ -1334,32 +1389,24 @@ Widget _withdrawSection({
                         ? 'Melebihi isi kantong di ${a.accountName} (maks. ${rpCents(cap)}).'
                         : (submitted && typed <= 0 ? 'Isi nominal untuk ${a.accountName} atau batalkan pilihannya.' : null))
                   : null;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _walletCheckRow(
-                    context,
-                    name: a.accountName,
-                    subtitle: 'Tersimpan ${rp(a.allocatedAmount)}',
-                    selected: selected,
-                    enabled: true,
-                    onToggle: (v) {
-                      v ? state.selected.add(a.accountId) : state.selected.remove(a.accountId);
-                      onChanged();
-                    },
-                  ),
-                  if (selected && !state.auto)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 48, bottom: 8),
-                      child: BmkgAmountField(
+              return _AllocationWallet(
+                name: a.accountName,
+                subtitle: 'Tersimpan ${rp(a.allocatedAmount)}',
+                selected: selected,
+                enabled: true,
+                onToggle: (v) {
+                  v ? state.selected.add(a.accountId) : state.selected.remove(a.accountId);
+                  onChanged();
+                },
+                field: selected && !state.auto
+                    ? BmkgAmountField(
                         key: ValueKey('picker-amount-${a.accountId}'),
                         controller: state.controllerFor(a.accountId),
-                        label: 'Nominal dari ${a.accountName}',
+                        label: 'Nominal ditarik',
                         errorText: error,
                         onChanged: (_) => onChanged(),
-                      ),
-                    ),
-                ],
+                      )
+                    : null,
               );
             },
           ),
@@ -2301,39 +2348,19 @@ class _PocketFormState extends ConsumerState<_PocketForm> {
                 final initial = toCents(_old.allocationFor(a.id));
                 final free = toCents(a.unallocatedAmount);
                 final enabled = initial > 0 || (!a.isArchived && free > 0 && _old.status == PocketStatus.active);
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(a.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BmkgText.bodyStrong(enabled ? c.textPrimary : c.textMuted)),
-                              Text(
-                                a.isArchived
-                                    ? 'Diarsipkan · Saldo bebas ${rp(a.unallocatedAmount)}'
-                                    : 'Saldo bebas ${free <= 0 && !hidden ? formatRupiah(a.unallocatedAmount) : rp(a.unallocatedAmount)}',
-                                style: BmkgText.caption(c.textSecondary, true).copyWith(fontWeight: FontWeight.w400),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    BmkgAmountField(
-                      key: ValueKey('edit-amount-${a.id}'),
-                      controller: _editController(a.id),
-                      label: 'Alokasi di ${a.name}',
-                      enabled: enabled,
-                      errorText: _editRowError(a),
-                      onChanged: (_) => _syncAutoDate(),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
+                return _AllocationWallet(
+                  icon: BmkgIcons.accountType(a.type.name),
+                  name: a.name,
+                  subtitle: '${a.isArchived ? 'Diarsipkan · ' : ''}Saldo bebas ${rp(a.unallocatedAmount)}',
+                  enabled: enabled,
+                  field: BmkgAmountField(
+                    key: ValueKey('edit-amount-${a.id}'),
+                    controller: _editController(a.id),
+                    label: 'Nominal alokasi',
+                    enabled: enabled,
+                    errorText: _editRowError(a),
+                    onChanged: (_) => _syncAutoDate(),
+                  ),
                 );
               },
             ),

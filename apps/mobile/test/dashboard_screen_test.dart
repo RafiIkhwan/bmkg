@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bmkg/core/api.dart';
 import 'package:bmkg/core/privacy.dart';
 import 'package:bmkg/design_system/buttons.dart';
+import 'package:bmkg/design_system/cards.dart';
 import 'package:bmkg/design_system/domain_cards.dart';
 import 'package:bmkg/design_system/icons.dart';
 import 'package:bmkg/features/accounts/accounts_repository.dart';
@@ -11,6 +12,7 @@ import 'package:bmkg/features/home/home_shell.dart';
 import 'package:bmkg/features/inbox/inbox_repository.dart';
 import 'package:bmkg/features/scan/scan_services.dart';
 import 'package:bmkg/features/pockets/pockets_repository.dart';
+import 'package:bmkg/features/transactions/transaction_form_screen.dart';
 import 'package:bmkg/features/transactions/transactions_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -75,9 +77,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Belum ada transaksi'), findsOneWidget);
     await tester.ensureVisible(find.text('Catat Transaksi'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Catat Transaksi'));
     await tester.pumpAndSettle();
-    expect(find.text('Catat Transaksi'), findsOneWidget); // SCR-03 opened
+    expect(find.byType(TransactionFormScreen), findsOneWidget);
   });
 
   testWidgets('header avatar and greeting column are vertically centered', (tester) async {
@@ -151,6 +154,7 @@ void main() {
     final inbox = tester.widgetList<BmkgIconButton>(find.byType(BmkgIconButton)).firstWhere((b) => b.icon == BmkgIcons.inbox);
     expect(inbox.style, BmkgIconButtonStyle.ghost);
     expect(find.byType(BmkgQuickAction), findsNWidgets(3));
+    expect(find.ancestor(of: find.byType(BmkgQuickAction), matching: find.byType(BmkgCard)), findsNothing);
     for (final label in ['Catat', 'Scan Nota', 'Dompet']) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
@@ -165,10 +169,15 @@ void main() {
     expect(find.text('Mulai nabung buat sesuatu'), findsNothing);
   });
 
-  testWidgets('Goal prioritas sejati ber-badge di Beranda', (tester) async {
-    await pump(tester, () => dashboard(priorityGoal: pocketJson(9, 'Liburan', allocated: '100000.00', target: '1000000.00', priority: true)));
+  testWidgets('Goal prioritas sejati berikon bintang di Beranda', (tester) async {
+    await pump(
+      tester,
+      () => dashboard(
+        priorityGoal: pocketJson(9, 'Liburan', allocated: '100000.00', target: '1000000.00', priority: true),
+      ),
+    );
     await tester.pumpAndSettle();
-    expect(find.text('Prioritas'), findsOneWidget);
+    expect(find.bySemanticsLabel('Prioritas'), findsOneWidget);
   });
 
   testWidgets('prompt Goal hanya bila tidak ada Goal aktif', (tester) async {
@@ -236,9 +245,10 @@ void main() {
     expect(find.text('Rp 2.350.000'), findsOneWidget); // spendable balance hero
     expect(find.text('Rp 2.500.000'), findsOneWidget); // allocated funds
     expect(find.text('Laptop Baru'), findsOneWidget);
-    expect(find.text('Rp 1.200.000 / Rp 8.000.000'), findsOneWidget);
+    expect(find.text('Rp 1.200.000'), findsOneWidget);
+    expect(find.text('dari Rp 8.000.000'), findsOneWidget);
     expect(find.text('15%'), findsOneWidget);
-    expect(find.text('Estimasi tercapai Agu 2027'), findsOneWidget);
+    expect(find.text('Estimasi tercapai Agu 2027'), findsNothing);
 
     await tester.tap(find.text('Laptop Baru'));
     await tester.pumpAndSettle();

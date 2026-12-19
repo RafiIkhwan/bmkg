@@ -418,7 +418,7 @@ class _CategoryCardState extends ConsumerState<_CategoryCard> {
   @override
   void didUpdateWidget(covariant _CategoryCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.range != widget.range) _trendActive = null;
+    if (oldWidget.range != widget.range || oldWidget.showBars != widget.showBars) _trendActive = null;
     if (oldWidget.report != widget.report) {
       _selected = null;
       _otherGroupSelected = false;
@@ -443,7 +443,6 @@ class _CategoryCardState extends ConsumerState<_CategoryCard> {
       );
     }
     if (value != null && (value.requested == null || value.requested == widget.range)) {
-      final active = value.buckets.isEmpty ? 0 : (_trendActive ?? value.buckets.length - 1).clamp(0, value.buckets.length - 1);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -460,8 +459,8 @@ class _CategoryCardState extends ConsumerState<_CategoryCard> {
                   ],
                 ),
             ],
-            activeIndex: active,
-            onSelect: (i) => setState(() => _trendActive = i),
+            activeIndex: _trendActive,
+            onSelect: (i) => setState(() => _trendActive = _trendActive == i ? null : i),
             hidden: hidden,
           ),
           if (value.topCategories.isNotEmpty) ...[

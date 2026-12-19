@@ -113,22 +113,20 @@ class DashboardScreen extends ConsumerWidget {
     final recent = d.summary.recent.take(4).toList();
     return [
       _BalanceCard(summary: d.summary, onOpenWallets: () => _openWallets(context), onOpenGoals: onOpenPockets ?? onOpenGoals),
-      const SizedBox(height: 12),
+      const SizedBox(height: 16),
       Row(
         children: [
           Expanded(child: BmkgQuickAction(icon: BmkgIcons.addCircle, label: 'Catat', onTap: onAddTransaction)),
-          const SizedBox(width: 10),
           Expanded(child: BmkgQuickAction(icon: BmkgIcons.scanner, label: 'Scan Nota', onTap: onScan)),
-          const SizedBox(width: 10),
           Expanded(child: BmkgQuickAction(icon: BmkgIcons.wallet, label: 'Dompet', onTap: () => _openWallets(context))),
         ],
       ),
       // Compact Inbox Strip: shown only when there are pending items.
       if (pending > 0) ...[const SizedBox(height: 12), _InboxStrip(pending: pending, onTap: () => openInbox(context))],
       // Priority goal renders directly below the strip (no header); without a goal, show a prompt to create the first one.
-      const SizedBox(height: 12),
-      if (d.summary.priorityGoal case final goal?) PocketTile(pocket: goal, onTap: onOpenGoals) else _GoalPrompt(onTap: onOpenGoals),
-      const SizedBox(height: 12),
+      const SizedBox(height: 24),
+      if (d.summary.priorityGoal case final goal?) PocketTile(pocket: goal, minimal: true, onTap: onOpenGoals) else _GoalPrompt(onTap: onOpenGoals),
+      const SizedBox(height: 24),
       if (!hasActiveAccount)
         BmkgEmptyState(
           compact: true,
@@ -389,10 +387,12 @@ class _Skeleton extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Figma Loading: hero card 164, quick-action row 74, title 200x32, list 200; gap 16.
         const BmkgSkeleton(height: 164, radius: BmkgRadius.r16),
         const SizedBox(height: 16),
-        const BmkgSkeleton(height: 74, radius: BmkgRadius.r16),
+        const Row(
+          mainAxisAlignment: MainAxisAlignment.spaceAround,
+          children: [BmkgSkeleton(width: 44, height: 44), BmkgSkeleton(width: 44, height: 44), BmkgSkeleton(width: 44, height: 44)],
+        ),
         const SizedBox(height: 16),
         const BmkgSkeleton(height: 32, width: 200),
         const SizedBox(height: 16),

@@ -30,6 +30,29 @@ class CaptureAdapter implements HttpClientAdapter {
 }
 
 void main() {
+  group('categoryForPocket', () {
+    final categories = [
+      ...testCategories,
+      category(30, 'Transportasi', 'expense', icon: 'transportasi'),
+      category(31, 'Hobi Saya', 'expense', icon: 'lainnya'),
+      category(32, 'Lainnya', 'expense', icon: 'lainnya'),
+      category(33, 'Kesehatan', 'expense', icon: 'kesehatan', archived: true),
+    ];
+
+    test('nama, petunjuk, dan singkatan kategori dipilih tanpa peka kapital', () {
+      expect(categoryForPocket('Uang Makan Bulanan', categories)?.id, 10);
+      expect(categoryForPocket('TRANSPORT', categories)?.id, 30);
+      expect(categoryForPocket('Anggaran Hobi Saya', categories)?.id, 31);
+    });
+
+    test('kategori arsip, pemasukan, dan biaya admin tidak dipakai', () {
+      expect(categoryForPocket('Kesehatan', categories)?.id, isNot(33));
+      expect(categoryForPocket('Uang Saku', categories)?.id, isNot(20));
+      expect(categoryForPocket('Biaya Admin', categories)?.id, isNot(12));
+      expect(categoryForPocket('Belanja', const []), isNull);
+    });
+  });
+
   group('splitAllocation', () {
     test('sequential fill, cap 0 skipped, total over caps capped', () {
       expect(splitAllocation(100000, [30000, 0, 50000, 90000]), [30000, 0, 50000, 20000]);

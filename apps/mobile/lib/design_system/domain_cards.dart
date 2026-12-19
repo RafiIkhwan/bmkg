@@ -124,7 +124,7 @@ class BmkgGroupCard extends StatelessWidget {
   }
 }
 
-/// Home quick action card: proportional surface tile designed for a 3-item edge-to-edge grid.
+/// Home quick action in the three-column shortcut row.
 class BmkgQuickAction extends StatefulWidget {
   const BmkgQuickAction({super.key, required this.icon, required this.label, required this.onTap});
   final String icon;
@@ -158,26 +158,18 @@ class _BmkgQuickActionState extends State<BmkgQuickAction> {
           duration: disableAnim ? Duration.zero : const Duration(milliseconds: 110),
           curve: Curves.easeOutCubic,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 88, minHeight: 76),
+            constraints: const BoxConstraints(minWidth: 88, minHeight: 80),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-              decoration: BoxDecoration(
-                color: c.bgSurface,
-                borderRadius: BorderRadius.circular(BmkgRadius.r16),
-                border: bmkgDarkBorder(c),
-                boxShadow: bmkgCardShadow(c),
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              decoration: BoxDecoration(color: Colors.transparent, borderRadius: BorderRadius.circular(BmkgRadius.r16)),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: 44,
+                    height: 44,
                     alignment: Alignment.center,
-                    decoration: ShapeDecoration(
-                      color: c.brandSoft,
-                      shape: ContinuousRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    ),
+                    decoration: BoxDecoration(color: c.brandSoft, borderRadius: BorderRadius.circular(14)),
                     child: BmkgIcon(widget.icon, role: BmkgIconRole.chrome, size: 22, color: c.brandPrimary),
                   ),
                   const SizedBox(height: 8),
@@ -282,7 +274,7 @@ class BmkgTransactionTile extends StatelessWidget {
   }
 }
 
-/// Goal/Pocket card. `compact` = right-side ring (lists & Home); otherwise = thumb bar + insight (priority Goal).
+/// Goal card with a full-width title, saved amount, and a single progress bar.
 class BmkgGoalCard extends StatelessWidget {
   const BmkgGoalCard({
     super.key,
@@ -325,107 +317,63 @@ class BmkgGoalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.bmkg;
     final pct = (progress.clamp(0.0, 1.0) * 100).round();
-    if (compact) {
-      return BmkgCard(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12), // Figma Compact: 80 height
-        onTap: onTap,
-        semanticLabel: '$name, $amountText${targetText != null ? ' dari $targetText' : ''}, $pct persen',
-        child: Row(
-          children: [
-            BmkgIconBadge(icon: BmkgIcons.target, fg: c.brandPrimary, bg: c.brandSoft),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BmkgText.bodyStrong(c.textPrimary)),
-                      ),
-                      if (statusBadgeText != null) ...[
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: BmkgBadge(statusBadgeText!, tone: statusBadgeTone, icon: statusBadgeIcon),
-                        ),
-                      ],
-                      if (isPriority) ...[const SizedBox(width: 8), const BmkgBadge('Prioritas', tone: BmkgBadgeTone.brand, icon: BmkgIcons.star)],
-                      if (accountBadgeText != null) ...[const SizedBox(width: 8), Flexible(child: BmkgBadge(accountBadgeText!, tone: BmkgBadgeTone.neutral))],
-                    ],
-                  ),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(targetText == null ? amountText : '$amountText / $targetText', style: BmkgText.caption(c.textSecondary, true)),
-                  ),
-                  if (estimateText != null) Text(estimateText!, maxLines: 1, overflow: TextOverflow.ellipsis, style: BmkgText.caption(c.brandText)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            BmkgProgressRing(progress: progress),
-          ],
-        ),
-      );
-    }
-    // Figma Hero: padding 20, radius 20, vertical block gap 12.
     return BmkgCard(
-      padding: const EdgeInsets.all(20),
-      radius: BmkgRadius.r20,
+      padding: EdgeInsets.all(compact ? 16 : 20),
       onTap: onTap,
-      semanticLabel: '$name, $pct persen',
+      semanticLabel: '$name, $amountText${targetText != null ? ' dari $targetText' : ''}, $pct persen',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (isPriority || statusBadgeText != null || accountBadgeText != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  if (isPriority) const BmkgBadge('Prioritas', tone: BmkgBadgeTone.brand, icon: BmkgIcons.star),
-                  if (statusBadgeText != null) BmkgBadge(statusBadgeText!, tone: statusBadgeTone, icon: statusBadgeIcon),
-                  if (accountBadgeText != null) BmkgBadge(accountBadgeText!, tone: BmkgBadgeTone.neutral),
-                ],
+          Row(
+            children: [
+              BmkgIconBadge(icon: BmkgIcons.goal, fg: c.brandPrimary, bg: c.brandSoft, size: 36),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: BmkgText.bodyStrong(c.textPrimary)),
               ),
+              if (isPriority) ...[
+                const SizedBox(width: 8),
+                BmkgIcon(BmkgIcons.star, role: BmkgIconRole.emphasis, size: 18, color: c.brandPrimary, semanticLabel: 'Prioritas'),
+              ],
+            ],
+          ),
+          SizedBox(height: compact ? 12 : 16),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(amountText, style: BmkgText.headingSection(c.textPrimary)),
+              if (targetText != null) Text('dari $targetText', style: BmkgText.caption(c.textSecondary, true)),
+            ],
+          ),
+          if (targetText == null) ...[
+            const SizedBox(height: 4),
+            Text('Goal · tanpa target nominal', style: BmkgText.caption(c.textSecondary)),
+          ] else ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: BmkgGoalProgressBar(progress: progress)),
+                const SizedBox(width: 12),
+                Text('$pct%', style: BmkgText.caption(c.brandText, true)),
+              ],
             ),
-          Text(name, style: BmkgText.headingSection(c.textPrimary)),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(amountText, style: BmkgText.amountDisplay(c.textPrimary)),
-                ),
-              ),
-              if (targetText != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8, bottom: 3),
-                  child: Text('dari $targetText', style: BmkgText.caption(c.textSecondary, true)),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: BmkgGoalProgressBar(progress: progress)),
-              const SizedBox(width: 10),
-              // Figma: 44x24 full pill, green at 100%.
-              Container(
-                constraints: const BoxConstraints(minWidth: 44, minHeight: 24),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(color: pct >= 100 ? c.incomeBg : c.brandSoft, borderRadius: BorderRadius.circular(BmkgRadius.full)),
-                child: Text('$pct%', maxLines: 1, style: BmkgText.caption(pct >= 100 ? c.incomeText : c.brandText, true)),
-              ),
-            ],
-          ),
-          if (insightText != null) ...[const SizedBox(height: 12), BmkgInsightStrip(text: insightText!, tone: insightTone)],
+          ],
+          if (statusBadgeText != null || accountBadgeText != null || (insightText ?? estimateText) != null) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (statusBadgeText != null) BmkgBadge(statusBadgeText!, tone: statusBadgeTone, icon: statusBadgeIcon),
+                if (accountBadgeText != null) BmkgBadge(accountBadgeText!, icon: BmkgIcons.wallet),
+                if ((insightText ?? estimateText) != null)
+                  Text((insightText ?? estimateText)!, style: BmkgText.caption(insightTone == BmkgInsightTone.warning ? c.warningText : c.textSecondary)),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -593,6 +541,8 @@ class BmkgPocketCard extends StatelessWidget {
     this.statusBadgeText,
     this.statusBadgeTone = BmkgBadgeTone.neutral,
     this.statusBadgeIcon,
+    this.categoryIcon,
+    this.categoryName,
   });
 
   final String name;
@@ -601,6 +551,8 @@ class BmkgPocketCard extends StatelessWidget {
   final String? statusBadgeText;
   final BmkgBadgeTone statusBadgeTone;
   final String? statusBadgeIcon;
+  final String? categoryIcon;
+  final String? categoryName;
   final VoidCallback? onTap;
   final VoidCallback? onTopUp;
   final VoidCallback? onWithdraw;
@@ -609,11 +561,6 @@ class BmkgPocketCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.bmkg;
-    final actions = <Widget>[
-      if (onTopUp != null) _PocketAction(label: 'Isi Saldo', icon: BmkgIcons.add, onTap: onTopUp!),
-      if (onWithdraw != null) _PocketAction(label: 'Tarik', onTap: onWithdraw!),
-      if (onUse != null) _PocketAction(label: 'Pakai', onTap: onUse!),
-    ];
     final label = '$name, Saldo Kantong $amountText${accountBadgeText != null ? ', $accountBadgeText' : ''}';
     final card = BmkgCard(
       onTap: onTap,
@@ -623,10 +570,18 @@ class BmkgPocketCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              BmkgIconBadge(icon: BmkgIcons.moneyBag, fg: c.brandPrimary, bg: c.brandSoft),
+              categoryIcon == null
+                  ? BmkgIconBadge(icon: BmkgIcons.moneyBag, fg: c.brandPrimary, bg: c.brandSoft)
+                  : BmkgIconBadge.category(context, categoryIcon),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: BmkgText.bodyStrong(c.textPrimary)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, maxLines: 2, overflow: TextOverflow.ellipsis, style: BmkgText.bodyStrong(c.textPrimary)),
+                    if (categoryName != null) ...[const SizedBox(height: 2), Text(categoryName!, style: BmkgText.caption(c.textSecondary))],
+                  ],
+                ),
               ),
               if (statusBadgeText != null) ...[
                 const SizedBox(width: 8),
@@ -634,23 +589,30 @@ class BmkgPocketCard extends StatelessWidget {
                   child: BmkgBadge(statusBadgeText!, tone: statusBadgeTone, icon: statusBadgeIcon),
                 ),
               ],
-              if (accountBadgeText != null) ...[const SizedBox(width: 8), Flexible(child: BmkgBadge(accountBadgeText!, tone: BmkgBadgeTone.neutral))],
             ],
           ),
-          const SizedBox(height: 12),
-          Text('Saldo Kantong', style: BmkgText.caption(c.textSecondary)),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(child: Text('Saldo Kantong', style: BmkgText.caption(c.textSecondary))),
+              if (accountBadgeText != null)
+                Flexible(
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: BmkgBadge(accountBadgeText!, icon: BmkgIcons.wallet),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(amountText, style: BmkgText.amountDisplay(c.textPrimary)),
+            child: Text(amountText, style: BmkgText.headingScreen(c.textPrimary)),
           ),
-          if (actions.isNotEmpty) ...[
+          if (onTopUp != null || onWithdraw != null || onUse != null) ...[
             const SizedBox(height: 12),
-            Row(
-              children: [
-                for (var i = 0; i < actions.length; i++) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: actions[i])],
-              ],
-            ),
+            BmkgPocketActions(onTopUp: onTopUp, onWithdraw: onWithdraw, onUse: onUse, size: BmkgButtonSize.sm),
           ],
         ],
       ),
@@ -659,48 +621,29 @@ class BmkgPocketCard extends StatelessWidget {
   }
 }
 
-class _PocketAction extends StatelessWidget {
-  const _PocketAction({required this.label, required this.onTap, this.icon});
-  final String label;
-  final String? icon;
-  final VoidCallback onTap;
+class BmkgPocketActions extends StatelessWidget {
+  const BmkgPocketActions({super.key, this.onTopUp, this.onWithdraw, this.onUse, this.size = BmkgButtonSize.md});
+
+  final VoidCallback? onTopUp;
+  final VoidCallback? onWithdraw;
+  final VoidCallback? onUse;
+  final BmkgButtonSize size;
 
   @override
   Widget build(BuildContext context) {
-    final c = context.bmkg;
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      onTap: onTap,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Center(
-            child: Container(
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: c.brandSoft, borderRadius: BorderRadius.circular(BmkgRadius.full), border: bmkgDarkBorder(c)),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (icon != null) ...[BmkgIcon(icon!, size: 16, color: c.brandText), const SizedBox(width: 4)],
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: BmkgText.caption(c.brandText).copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+    final buttons = [
+      if (onTopUp != null) BmkgButton(label: 'Isi', size: size, onPressed: onTopUp),
+      if (onWithdraw != null) BmkgButton(label: 'Tarik', size: size, variant: BmkgButtonVariant.secondary, onPressed: onWithdraw),
+      if (onUse != null) BmkgButton(label: 'Pakai', size: size, variant: BmkgButtonVariant.secondary, onPressed: onUse),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = (constraints.maxWidth - 8 * (buttons.length - 1)) / buttons.length;
+        if (width < 40 + MediaQuery.textScalerOf(context).scale(40)) {
+          return Column(spacing: 8, children: buttons);
+        }
+        return Row(spacing: 8, children: [for (final button in buttons) Expanded(child: button)]);
+      },
     );
   }
 }

@@ -562,7 +562,7 @@ class BmkgStackedBarTrend extends StatelessWidget {
   const BmkgStackedBarTrend({super.key, required this.bars, required this.activeIndex, required this.onSelect, this.hidden = false, this.height = 212});
 
   final List<BmkgStackedBar> bars;
-  final int activeIndex;
+  final int? activeIndex;
   final ValueChanged<int> onSelect;
   final bool hidden;
   final double height;
@@ -571,7 +571,7 @@ class BmkgStackedBarTrend extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.bmkg;
     if (bars.isEmpty) return SizedBox(height: height);
-    final active = activeIndex.clamp(0, bars.length - 1);
+    final active = bars.asMap().containsKey(activeIndex) ? activeIndex : null;
     final maxTotal = bars.fold<double>(0, (a, b) => math.max(a, b.total));
     // Plot height: component minus tooltip row (28) and axis label row.
     final plot = math.max(0.0, height - 28 - 8 - 20);
@@ -584,78 +584,79 @@ class BmkgStackedBarTrend extends StatelessWidget {
           builder: (context, constraints) {
             final slot = constraints.maxWidth / bars.length;
             final barWidth = (slot * 0.55).clamp(10.0, 32.0);
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
+            return Column(
               children: [
-                for (var i = 0; i < bars.length; i++)
-                  Expanded(
-                    child: Semantics(
-                      button: true,
-                      selected: i == active,
-                      label: hidden ? 'Nominal disembunyikan' : '${bars[i].rangeLabel}, ${bars[i].totalText}',
-                      excludeSemantics: true,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => onSelect(i),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            SizedBox(
-                              height: 28,
-                              child: i != active
-                                  ? null
-                                  : OverflowBox(
-                                      maxWidth: math.min(200.0, constraints.maxWidth),
-                                      alignment: i == 0 && bars.length > 1
-                                          ? Alignment.centerLeft
-                                          : (i == bars.length - 1 && bars.length > 1 ? Alignment.centerRight : Alignment.center),
-                                      // Sweep B5: long tooltip text ellipsizes/scales inside its bounds
-                                      // instead of overflowing at large text scale.
-                                      child: FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Container(
-                                          margin: const EdgeInsets.only(bottom: 4),
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                          decoration: BoxDecoration(color: c.tooltipBg, borderRadius: BorderRadius.circular(BmkgRadius.full)),
-                                          child: ConstrainedBox(
-                                            constraints: BoxConstraints(maxWidth: math.min(184.0, constraints.maxWidth)),
-                                            child: Text(
-                                              hidden ? '•••••' : '${bars[i].rangeLabel} · ${bars[i].totalText}',
-                                              maxLines: 1,
-                                              softWrap: false,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: BmkgText.caption(c.tooltipText, true),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                            ),
-                            // Sweep B5: a tiny positive bar is at least as tall as the 6dp empty stub.
-                            _stack(
-                              c,
-                              bars[i],
-                              barWidth,
-                              maxTotal <= 0 || bars[i].total <= 0 ? 0 : math.min(plot, math.max(6.0, bars[i].total / maxTotal * plot)),
-                            ),
-                            const SizedBox(height: 8),
-                            SizedBox(
-                              height: 20,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  bars[i].label,
-                                  maxLines: 1,
-                                  style: BmkgText.caption(i == active ? c.textPrimary : c.textMuted)
-                                      .copyWith(fontWeight: i == active ? FontWeight.w600 : FontWeight.w500),
-                                ),
+                // A shared tooltip row keeps the label clear of every bar, even at the edges.
+                SizedBox(
+                  height: 28,
+                  width: double.infinity,
+                  child: active == null
+                      ? null
+                      : Align(
+                          alignment: Alignment(bars.length == 1 ? 0 : 2 * active / (bars.length - 1) - 1, -1),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(color: c.tooltipBg, borderRadius: BorderRadius.circular(BmkgRadius.full)),
+                              constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                              child: Text(
+                                hidden ? '•••••' : '${bars[active].rangeLabel} · ${bars[active].totalText}',
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                                style: BmkgText.caption(c.tooltipText, true),
                               ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
+                ),
+                Expanded(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      for (var i = 0; i < bars.length; i++)
+                        Expanded(
+                          child: Semantics(
+                            button: true,
+                            selected: i == active,
+                            onTap: () => onSelect(i),
+                            label: hidden ? 'Nominal disembunyikan' : '${bars[i].rangeLabel}, ${bars[i].totalText}',
+                            excludeSemantics: true,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => onSelect(i),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  // Sweep B5: a tiny positive bar is at least as tall as the 6dp empty stub.
+                                  _stack(
+                                    c,
+                                    bars[i],
+                                    barWidth,
+                                    maxTotal <= 0 || bars[i].total <= 0 ? 0 : math.min(plot, math.max(6.0, bars[i].total / maxTotal * plot)),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  SizedBox(
+                                    height: 20,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        bars[i].label,
+                                        maxLines: 1,
+                                        style: BmkgText.caption(i == active ? c.textPrimary : c.textMuted)
+                                            .copyWith(fontWeight: i == active ? FontWeight.w600 : FontWeight.w500),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
+                ),
               ],
             );
           },

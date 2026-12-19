@@ -85,6 +85,7 @@ abstract final class BmkgIcons {
   static const send = SolarIcons.sendSquare;
   static const fileDownload = SolarIcons.fileDownload;
   static const target = SolarIcons.target;
+  static const goal = SolarIcons.flag;
   static const userPlus = SolarIcons.userPlus;
   static const users = SolarIcons.usersGroupTwoRounded;
   static const user = SolarIcons.user;

@@ -321,6 +321,20 @@ void main() {
       expect(find.byType(BmkgDonutChart), findsNothing);
       expect(reports.trendRanges, [const ReportRange(ReportPeriod.month)]); // single request
       expect(find.text('Lainnya'), findsOneWidget); // legend
+      final trend = find.byType(BmkgStackedBarTrend);
+      final first = tester.widget<BmkgStackedBarTrend>(trend).bars.first;
+      final tooltip = find.text('${first.rangeLabel} · ${first.totalText}');
+      expect(tester.widget<BmkgStackedBarTrend>(trend).activeIndex, isNull);
+      expect(tooltip, findsNothing);
+      final bar = find.descendant(of: trend, matching: find.text(first.label)).first;
+      await tester.ensureVisible(bar);
+      await tester.tap(bar);
+      await tester.pumpAndSettle();
+      expect(tooltip, findsOneWidget);
+      await tester.tap(bar);
+      await tester.pumpAndSettle();
+      expect(tooltip, findsNothing);
+      await tester.ensureVisible(find.bySemanticsLabel('Tampilan donut'));
       await tester.tap(find.bySemanticsLabel('Tampilan donut'));
       await tester.pumpAndSettle();
       expect(find.byType(BmkgDonutChart), findsOneWidget);

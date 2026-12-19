@@ -170,7 +170,7 @@ void main() {
     expect(find.text('Saldo Kantong'), findsOneWidget);
     expect(find.descendant(of: find.byType(BmkgPocketCard), matching: find.text('Rp 800.000')), findsOneWidget);
     expect(find.text('BCA'), findsOneWidget); // wallet badge
-    expect(find.text('Isi Saldo'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Isi'), findsOneWidget);
     expect(find.text('Tarik'), findsOneWidget);
     expect(find.text('Pakai'), findsOneWidget);
     expect(find.text('Laptop Baru'), findsNothing); // Goal does not leak into Kantong tab
@@ -182,13 +182,14 @@ void main() {
     await tester.tap(find.text('Goals'));
     await tester.pumpAndSettle();
     expect(find.text('Selesai'), findsOneWidget);
-    expect(find.text('Prioritas'), findsOneWidget);
+    expect(find.bySemanticsLabel('Prioritas'), findsOneWidget);
     expect(find.text('Goal lainnya'), findsOneWidget);
     expect(find.text('Estimasi tercapai Agu 2027'), findsOneWidget);
     expect(find.text('Target per Bulan terlalu kecil untuk memperkirakan tanggal tercapai. Naikkan Target per Bulan.'), findsOneWidget);
     expect(find.textContaining('bln lagi'), findsNothing);
     expect(find.textContaining('Tanggal target'), findsNothing); // date shown only in detail
-    expect(find.text('Rp 500.000 / Rp 5.000.000'), findsOneWidget);
+    expect(find.text('Rp 500.000'), findsOneWidget);
+    expect(find.text('dari Rp 5.000.000'), findsOneWidget);
   });
 
   testWidgets('sub-tab badges, archived/completed data tampil, sub-tab diingat per jenis', (tester) async {
@@ -471,6 +472,11 @@ void main() {
     await tester.tap(find.text('Laptop Baru'));
     await tester.pumpAndSettle();
     expect(find.text('Tersimpan di'), findsOneWidget);
+    expect(inSheet('Tanggal target'), findsOneWidget);
+    expect(inSheet('31 Agu 2027'), findsOneWidget);
+    expect(inSheet('Estimasi tercapai'), findsOneWidget);
+    expect(inSheet('Agu 2027'), findsOneWidget);
+    expect(tester.getTopLeft(inSheet('Isi')).dy, lessThan(tester.getTopLeft(inSheet('Tersimpan di')).dy));
     expect(find.text('Rp 1.200.000'), findsWidgets);
     expect(find.text('Isi'), findsOneWidget);
     expect(find.text('Tarik'), findsOneWidget);
@@ -498,7 +504,7 @@ void main() {
   testWidgets('Isi multi-dompet mengirim rincian + catatan, pratinjau Aman Dipakai', (tester) async {
     await pump(tester, () => pocketsData());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Isi Saldo'));
+    await tester.tap(find.text('Isi'));
     await tester.pumpAndSettle();
     expect(find.text('Isi Uang Makan Bulanan'), findsOneWidget);
     await tapVisible(tester, inSheet('BCA'));
@@ -887,7 +893,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Liburan'));
     await tester.pumpAndSettle();
-    expect(find.text('Target per Bulan Rp 500.000,50'), findsOneWidget);
+    expect(inSheet('Target per bulan'), findsOneWidget);
+    expect(inSheet('Rp 500.000,50'), findsOneWidget);
     await tapSheet(tester, 'Ubah');
     expect(find.text('500.000'), findsOneWidget); // not the 900.000 surplus
     await tester.enterText(field('pocket-name'), 'Liburan Bali');

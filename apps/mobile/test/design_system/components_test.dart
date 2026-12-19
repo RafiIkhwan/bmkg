@@ -35,6 +35,25 @@ List<BmkgIconRole> roles(WidgetTester t) => t.widgetList<BmkgIcon>(find.byType(B
 void main() {
   setUp(() => TestWidgetsFlutterBinding.ensureInitialized());
 
+  testWidgets('button dan kontrol tidak menampilkan overlay saat hover atau fokus', (tester) async {
+    await tester.pumpWidget(host(BmkgButton(label: 'Simpan', onPressed: () {})));
+    final button = find.byType(FilledButton);
+    final theme = Theme.of(tester.element(button));
+    for (final overlay in [
+      tester.widget<FilledButton>(button).style!.overlayColor,
+      theme.filledButtonTheme.style!.overlayColor,
+      theme.textButtonTheme.style!.overlayColor,
+      theme.outlinedButtonTheme.style!.overlayColor,
+      theme.iconButtonTheme.style!.overlayColor,
+      theme.elevatedButtonTheme.style!.overlayColor,
+      theme.checkboxTheme.overlayColor,
+      theme.switchTheme.overlayColor,
+    ]) {
+      expect(overlay!.resolve({WidgetState.hovered}), Colors.transparent);
+      expect(overlay.resolve({WidgetState.focused}), Colors.transparent);
+    }
+  });
+
   group('BmkgButton dan BmkgIconButton', () {
     testWidgets('primer memanggil onPressed; disabled dan loading tidak', (tester) async {
       var taps = 0;
@@ -906,7 +925,7 @@ void main() {
       expect(find.bySemanticsLabel('Tolak'), findsNWidgets(2));
     });
 
-    testWidgets('BmkgGoalCard: ring di kartu compact, bar ber-thumb + insight di kartu prioritas', (tester) async {
+    testWidgets('BmkgGoalCard: judul lapang dan satu bar progres pada setiap kartu', (tester) async {
       await tester.pumpWidget(
         host(
           const Column(
@@ -931,10 +950,10 @@ void main() {
           ),
         ),
       );
-      expect(find.byType(BmkgGoalProgressBar), findsOneWidget);
-      expect(find.byType(BmkgProgressRing), findsOneWidget);
-      expect(find.text('Prioritas'), findsOneWidget);
-      expect(find.byType(BmkgInsightStrip), findsOneWidget);
+      expect(find.byType(BmkgGoalProgressBar), findsNWidgets(2));
+      expect(find.byType(BmkgProgressRing), findsNothing);
+      expect(find.bySemanticsLabel('Prioritas'), findsOneWidget);
+      expect(find.byType(BmkgInsightStrip), findsNothing);
       expect(find.text('50%'), findsOneWidget);
     });
   });
@@ -1022,6 +1041,7 @@ void main() {
             name: 'Dana Makan & Kos',
             amountText: 'Rp 1.250.000',
             accountBadgeText: pocketAccountBadgeText(const ['BCA', 'GoPay']),
+            onTap: () {},
             onTopUp: () {},
             onUse: () => used++,
           ),
@@ -1030,7 +1050,9 @@ void main() {
       expect(find.text('Saldo Kantong'), findsOneWidget);
       expect(find.text('Rp 1.250.000'), findsOneWidget);
       expect(find.text('BCA · GoPay'), findsOneWidget);
-      expect(find.text('Isi Saldo'), findsOneWidget);
+      expect(find.widgetWithText(BmkgButton, 'Isi'), findsOneWidget);
+      expect(find.widgetWithText(BmkgBadge, 'BCA · GoPay'), findsOneWidget);
+      expect(tester.widgetList<BmkgIcon>(find.byType(BmkgIcon)).any((icon) => icon.name == BmkgIcons.altArrowRight), isFalse);
       expect(find.text('Tarik'), findsNothing); // null callback = not rendered
       expect(find.bySemanticsLabel('Menu Dana Makan & Kos'), findsNothing);
       await tester.tap(find.text('Pakai'));
@@ -1112,7 +1134,11 @@ void main() {
         await tester.tap(find.bySemanticsLabel('Bulan 1, Rp 100 rb'));
         await tester.pump();
         expect(active, 0);
-        expect(find.text('Bulan 1 · Rp 100 rb'), findsOneWidget);
+        final tooltip = find.text('Bulan 1 · Rp 100 rb');
+        expect(tooltip, findsOneWidget);
+        final bars = find.byWidgetPredicate((w) => w is Container && w.decoration is BoxDecoration && (w.decoration as BoxDecoration).color == Colors.orange);
+        expect(tester.getBottomLeft(tooltip).dy, lessThanOrEqualTo(tester.getTopLeft(bars.last).dy));
+        expect(tester.getTopLeft(tooltip).dx, greaterThanOrEqualTo(32));
       }
       // All zero + hidden: stub, tooltip shows only mask, semantics omit amounts.
       await tester.pumpWidget(
@@ -1173,7 +1199,7 @@ void main() {
       expect(find.bySemanticsLabel('Aktif'), findsOneWidget);
     });
 
-    testWidgets('BmkgGoalCard compact ber-badge hanya bila isPriority', (tester) async {
+    testWidgets('BmkgGoalCard compact berikon prioritas hanya bila isPriority', (tester) async {
       await tester.pumpWidget(
         host(
           const Column(
@@ -1184,7 +1210,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('Prioritas'), findsOneWidget);
+      expect(find.bySemanticsLabel('Prioritas'), findsOneWidget);
     });
   });
 }

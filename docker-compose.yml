@@ -1,0 +1,78 @@
+# Local dev + VM stack. NGINX/TLS lives on the VM in front of `api` and is not part of this file.
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-bmkg_root_dev_password}
+      MYSQL_DATABASE: bmkg
+      MYSQL_USER: bmkg
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-bmkg_dev_password}
+      TZ: UTC
+    # Keep memory low for the 4 GiB VM.
+    command: --innodb-buffer-pool-size=256M --performance-schema=OFF --max-connections=50
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ubmkg", "-p${MYSQL_PASSWORD:-bmkg_dev_password}"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: ./apps/api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://bmkg:${MYSQL_PASSWORD:-bmkg_dev_password}@mysql:3306/bmkg
+      # The API refuses to start unless this is >= 32 chars (see apps/api/src/index.ts).
+      JWT_SECRET: ${JWT_SECRET:-}
+      PORT: 3000
+      # FR-007: compressed receipt photos (<= 500 KB). Served only through authorised API
+      # endpoints; never mount this folder into NGINX as static files.
+      RECEIPTS_DIR: /data/receipts
+      RECEIPTS_MIN_FREE_MB: ${RECEIPTS_MIN_FREE_MB:-512}
+      # AES-256-GCM key for receipt photos: base64 of exactly 32 bytes, no default on purpose.
+      # Generate once with `openssl rand -base64 32`, keep it in .env, and back it up: losing or
+      # changing it makes every stored receipt unreadable.
+      RECEIPT_ENCRYPTION_KEY: ${RECEIPT_ENCRYPTION_KEY:?RECEIPT_ENCRYPTION_KEY is required - generate with openssl rand -base64 32}
+      # Invite & password reset email. `console` only prints emails to logs: for production use
+      # MAIL_PROVIDER=resend + RESEND_API_KEY (or smtp + SMTP_URL) and a public https origin for APP_BASE_URL.
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-console}
+      MAIL_FROM: ${MAIL_FROM:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SMTP_URL: ${SMTP_URL:-}
+      APP_BASE_URL: ${APP_BASE_URL:-}
+      APP_DOWNLOAD_URL: ${APP_DOWNLOAD_URL:-}
+      ANDROID_PACKAGE: ${ANDROID_PACKAGE:-}
+      ANDROID_CERT_SHA256: ${ANDROID_CERT_SHA256:-}
+      IOS_APP_ID: ${IOS_APP_ID:-}
+      # Android release manifest: operator-filled only when a real APK release exists.
+      APP_RELEASE_LATEST_VERSION: ${APP_RELEASE_LATEST_VERSION:-}
+      APP_RELEASE_LATEST_BUILD: ${APP_RELEASE_LATEST_BUILD:-}
+      APP_RELEASE_DOWNLOAD_URL: ${APP_RELEASE_DOWNLOAD_URL:-}
+      APP_RELEASE_ALLOWED_HOSTS: ${APP_RELEASE_ALLOWED_HOSTS:-}
+      APP_RELEASE_APK_SHA256: ${APP_RELEASE_APK_SHA256:-}
+      APP_RELEASE_MIN_SUPPORTED_VERSION: ${APP_RELEASE_MIN_SUPPORTED_VERSION:-}
+      APP_RELEASE_FORCE_UPDATE: ${APP_RELEASE_FORCE_UPDATE:-}
+      APP_RELEASE_CHANGELOG_JSON: ${APP_RELEASE_CHANGELOG_JSON:-}
+      # Paused fail-closed in v1.0.1 until the notification corpus quality gate passes.
+      NOTIFICATION_INGEST_ENABLED: ${NOTIFICATION_INGEST_ENABLED:-false}
+      # Initial admin account bootstrapped on first startup when no admin exists in DB.
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-Admin}
+    volumes:
+      - receipts-data:/data/receipts
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  mysql-data:
+  # Include in the VM backup together with the MySQL dump (PRD §14).
+  receipts-data:
